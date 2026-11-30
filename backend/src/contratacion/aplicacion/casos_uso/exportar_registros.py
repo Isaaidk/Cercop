@@ -26,14 +26,16 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import partial
 from typing import Any
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.styles.numbers import is_date_format
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.cell_range import CellRange
 from openpyxl.worksheet.worksheet import Worksheet
@@ -920,7 +922,7 @@ def _escribir_en_columnas(
             if clave == COLUMNA_CPC[0]:
                 hoja.cell(row=numero_fila, column=columna, value=_texto_cpc(fila))
                 continue
-            celda = hoja.cell(row=numero_fila, column=columna, value=_valor_celda(fila.get(clave)))
+            celda = _escribir(hoja, numero_fila, columna, fila.get(clave))
             if clave == COLUMNA_CODIGO:
                 _marcar_enlace(celda, fila.get(CLAVE_ENLACE))
 
@@ -1042,7 +1044,7 @@ def _escribir_contrataciones(
             if clave == COLUMNA_CPC[0]:
                 hoja.cell(row=numero_fila, column=indice, value=_texto_cpc(fila))
                 continue
-            celda = hoja.cell(row=numero_fila, column=indice, value=_valor_celda(fila.get(clave)))
+            celda = _escribir(hoja, numero_fila, indice, fila.get(clave))
             if clave == COLUMNA_CODIGO:
                 _marcar_enlace(celda, fila.get(CLAVE_ENLACE))
 
@@ -1108,8 +1110,8 @@ def _escribir_criterios(
             ", ".join(filtros.provincias) if filtros.provincias else "todas",
         ),
         ("Estado", filtros.estado or "todos"),
-        ("Publicadas desde", filtros.desde.isoformat() if filtros.desde else "—"),
-        ("Publicadas hasta", filtros.hasta.isoformat() if filtros.hasta else "—"),
+        ("Publicadas desde", filtros.desde.strftime("%d/%m/%Y") if filtros.desde else "—"),
+        ("Publicadas hasta", filtros.hasta.strftime("%d/%m/%Y") if filtros.hasta else "—"),
         ("Solo lo detectado hace poco", "sí" if filtros.solo_nuevos else "no"),
         ("Ocultar lo ya vencido", "sí" if filtros.solo_con_plazo else "no"),
         ("Orden", str(filtros.orden)),
@@ -1120,15 +1122,49 @@ def _escribir_criterios(
         hoja.cell(row=indice, column=2, value=valor)
 
 
+# Fechas que llegan como texto ISO desde el portal («2026-11-13T15:30:00», a veces con «Z» o con
+# desfase). Escritas tal cual, Excel las deja como texto y se ve la «T» en medio.
+_FECHA_ISO = re.compile(
+    r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$"
+)
+# Formato con que se ven en Excel: día/mes/año y hora de Ecuador.
+FORMATO_FECHA_HORA = "dd/mm/yyyy hh:mm"
+FORMATO_FECHA = "dd/mm/yyyy"
+
+
+def _a_fecha_local(valor: datetime) -> datetime:
+    """Sin zona (Excel no la admite) y en hora de Ecuador.
+
+    Un instante con zona (UTC en la base) se pasa a la hora de Ecuador antes de quitarle la zona:
+    quitarla sin más dejaría la hora cinco horas adelantada. Uno sin zona ya viene en hora local
+    del portal y se deja igual.
+    """
+    if valor.tzinfo is None:
+        return valor
+    return momento_local(valor).replace(tzinfo=None)
+
+
+def _fecha_de_texto(texto: str) -> datetime | date | None:
+    limpio = texto.strip()
+    if not _FECHA_ISO.match(limpio):
+        return None
+    try:
+        if len(limpio) == 10:
+            return date.fromisoformat(limpio)
+        return _a_fecha_local(datetime.fromisoformat(limpio.replace("Z", "+00:00")))
+    except ValueError:
+        return None
+
+
 def _valor_celda(valor: Any) -> Any:
     """Adapta un valor del registro a algo que Excel pueda guardar.
 
-    Dos conversiones que no son cosméticas:
-
-    - **Los `datetime` con zona no se pueden escribir.** openpyxl lanza un error explícito porque
-      Excel no tiene concepto de zona horaria; hay que quitarle el `tzinfo` o la exportación entera
-      falla por un solo campo con zona. Las fechas ya vienen normalizadas a UTC por la ingesta, así
-      que quitar la zona no cambia el instante.
+    - **Las fechas se escriben como fechas de Excel**, no como texto: así se ven «13/11/2026 15:30»
+      (sin la «T» del formato ISO) y se pueden ordenar y filtrar. Vale tanto para `datetime` como
+      para el texto ISO con que llegan algunos campos del portal. El formato visible lo pone
+      `_escribir`.
+    - **Los `datetime` con zona no se pueden escribir**: openpyxl lo rechaza porque Excel no tiene
+      zona horaria. Se pasan a hora de Ecuador y se les quita la zona.
     - **Un objeto anidado se guarda como texto JSON.** Ninguna de las dos fuentes actuales produce
       uno, pero una que lo hiciera reventaría la exportación con un error de tipo en lugar de dejar
       el dato a la vista.
@@ -1136,7 +1172,27 @@ def _valor_celda(valor: Any) -> Any:
     if valor is None:
         return ""
     if isinstance(valor, datetime):
-        return valor.replace(tzinfo=None) if valor.tzinfo else valor
-    if isinstance(valor, str | int | float | bool):
+        return _a_fecha_local(valor)
+    if isinstance(valor, date):
+        return valor
+    if isinstance(valor, str):
+        fecha = _fecha_de_texto(valor)
+        return fecha if fecha is not None else valor
+    if isinstance(valor, int | float | bool):
         return valor
     return json.dumps(valor, ensure_ascii=False, default=str)
+
+
+def _escribir(hoja: Worksheet, fila: int, columna: int, valor: Any) -> Any:
+    """Escribe el valor y, si es fecha, le pone formato de fecha (u hora) legible.
+
+    En una plantilla de la empresa, si la celda ya trae su propio formato de fecha, se respeta.
+    """
+    formato_previo = hoja.cell(row=fila, column=columna).number_format
+    celda = hoja.cell(row=fila, column=columna, value=_valor_celda(valor))
+    if isinstance(celda.value, datetime | date) and not is_date_format(formato_previo):
+        con_hora = isinstance(celda.value, datetime) and (
+            celda.value.hour or celda.value.minute or celda.value.second
+        )
+        celda.number_format = FORMATO_FECHA_HORA if con_hora else FORMATO_FECHA
+    return celda

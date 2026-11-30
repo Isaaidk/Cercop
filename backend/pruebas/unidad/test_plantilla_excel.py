@@ -435,7 +435,9 @@ def test_se_admiten_los_titulos_que_usan_las_plantillas_reales() -> None:
     assert datos["A2"].value == "Ínfimas Cuantías"
     assert datos["B2"].value == "Objeto"
     assert datos["C2"].value is None, "el estado no viene en la fila de prueba"
-    assert datos["D2"].value == datetime(2026, 9, 20, 10, 0), "la fecha, sin zona horaria"
+    # 10:00 UTC son las 05:00 en Ecuador: la fecha va sin zona y en hora local.
+    assert datos["D2"].value == datetime(2026, 9, 20, 5, 0), "la fecha, en hora de Ecuador"
+    assert datos["D2"].number_format == "dd/mm/yyyy hh:mm"
     assert datos["E1"].value == "Interés", "una columna propia se queda como está"
     assert datos["E2"].value is None, "y el sistema no le escribe nada"
 
@@ -799,3 +801,18 @@ async def test_borrar_un_archivo_que_ya_no_esta_no_falla(tmp_path: Any) -> None:
     almacen = AlmacenLocal(tmp_path)
 
     await almacen.borrar(ruta=str(tmp_path / "no-existe.xlsx"))
+
+
+def test_las_fechas_en_texto_iso_salen_como_fecha_sin_la_t():
+    from openpyxl import Workbook
+
+    from contratacion.aplicacion.casos_uso.exportar_registros import _escribir
+
+    hoja = Workbook().active
+    celda = _escribir(hoja, 1, 1, "2026-11-13T15:30:00")
+    assert celda.value == datetime(2026, 11, 13, 15, 30)
+    assert celda.number_format == "dd/mm/yyyy hh:mm"
+    solo_dia = _escribir(hoja, 2, 1, "2026-11-13")
+    assert solo_dia.number_format == "dd/mm/yyyy"
+    # Un texto que no es fecha se deja tal cual.
+    assert _escribir(hoja, 3, 1, "NIC-1768-2026").value == "NIC-1768-2026"
