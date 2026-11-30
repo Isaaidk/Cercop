@@ -332,6 +332,15 @@ export const api = {
 
   listarEmpresas: () => http.get('/v1/plataforma/empresas'),
 
+  // Soporte: cada empresa conversa solo con el superadministrador. Las rutas `/empresas` solo
+  // responden al superadministrador; el servidor saca la empresa de la sesión, no de aquí.
+  soporteSinLeer: () => http.get('/v1/soporte/sin-leer'),
+  soporteMisMensajes: () => http.get('/v1/soporte/mensajes'),
+  soporteEscribir: (texto) => http.post('/v1/soporte/mensajes', { texto }),
+  soporteBandeja: () => http.get('/v1/soporte/empresas'),
+  soporteConversacion: (negocioId) => http.get(`/v1/soporte/empresas/${negocioId}`),
+  soporteResponder: (negocioId, texto) => http.post(`/v1/soporte/empresas/${negocioId}`, { texto }),
+
   /**
    * Lo que han trabajado los workers: el último ciclo de cada fuente, la serie de los últimos y la
    * petición que esté pendiente.

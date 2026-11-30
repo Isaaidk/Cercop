@@ -33,6 +33,8 @@ const props = defineProps({
   esMovil: { type: Boolean, default: false },
   /** Cuántas hay de cada familia, para el número discreto junto a «Ínfimas cuantías» y «Procesos». */
   cuentas: { type: Object, default: () => ({}) },
+  /** Mensajes sin leer por pantalla (soporte): una insignia de color, no un número discreto. */
+  nuevos: { type: Object, default: () => ({}) },
   /** Devuelve el motivo del cierre si la pantalla está cerrada por plazo, o `''`. */
   motivoCierre: { type: Function, default: () => '' },
 })
@@ -118,6 +120,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', alPulsarTecla))
               <!-- El Asistente es inteligencia artificial: se dice con su color y una insignia. -->
               <span v-if="opcion.id === 'asistente' && !soloIconos()" class="menu__ia" title="Con inteligencia artificial">
                 <IconoPanel nombre="chispas" :tamano="12" /> IA
+              </span>
+              <span
+                v-if="nuevos[opcion.id]"
+                class="menu__nuevos numeros"
+                :class="{ 'menu__nuevos--punto': soloIconos() }"
+                :aria-label="`${nuevos[opcion.id]} sin leer`"
+              >
+                {{ soloIconos() ? '' : nuevos[opcion.id] > 99 ? '99+' : nuevos[opcion.id] }}
               </span>
               <span
                 v-if="!soloIconos() && cuentas[opcion.id]"
@@ -382,6 +392,32 @@ onBeforeUnmount(() => document.removeEventListener('keydown', alPulsarTecla))
 
 .menu__marca img {
   border-radius: 50%;
+}
+
+.menu__item:has(.menu__nuevos--punto) {
+  position: relative;
+}
+
+.menu__nuevos {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--r-redondo);
+  background: var(--acento);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.menu__nuevos--punto {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  min-width: 0;
+  width: 9px;
+  height: 9px;
+  padding: 0;
 }
 
 .menu__velo {

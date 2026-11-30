@@ -46,6 +46,7 @@ import ListaProvincia from '@/components/ListaProvincia.vue'
 import MapaEcuador from '@/components/MapaEcuador.vue'
 const OfertasTab = defineAsyncComponent(() => import('@/components/OfertasTab.vue'))
 const PanelEmpresas = defineAsyncComponent(() => import('@/components/PanelEmpresas.vue'))
+const ChatSoporte = defineAsyncComponent(() => import('@/components/ChatSoporte.vue'))
 const ComprasIa = defineAsyncComponent(() => import('@/components/ComprasIa.vue'))
 import Paginacion from '@/components/Paginacion.vue'
 import PanelFiltros from '@/components/PanelFiltros.vue'
@@ -259,6 +260,9 @@ const PANTALLAS = {
   plantilla: { etiqueta: 'Plantilla de Excel', pista: 'Qué columnas lleva lo que tu empresa descarga.' },
   usuarios: { etiqueta: 'Usuarios', pista: 'Quién de tu equipo entra al panel y con qué permisos.' },
   empresas: { etiqueta: 'Empresas', pista: 'Las empresas de la plataforma y sus plazos de acceso.' },
+  // Chat de soporte: cada empresa habla solo con CercoApp; el superadministrador ve todas.
+  soporte: { etiqueta: 'Soporte', pista: 'Escríbele a CercoApp: dudas, problemas o sugerencias.' },
+  mensajes: { etiqueta: 'Mensajes de empresas', pista: 'Las conversaciones de cada empresa contigo.' },
 }
 
 const PESTANAS_BASE = [
@@ -290,14 +294,16 @@ const PESTANAS = computed(() => {
   if (!sesion.esAdministrativo.value) {
     // El dueño del sistema ve además el censo de empresas, que es la única pantalla que mira a
     // todas a la vez. Un administrador de negocio no la ve porque no hay nada suyo ahí.
-    ids = sesion.esDePlataforma.value ? [...PESTANAS_BASE, 'empresas'] : PESTANAS_BASE
+    ids = sesion.esDePlataforma.value
+      ? [...PESTANAS_BASE, 'empresas', 'mensajes']
+      : [...PESTANAS_BASE, 'soporte']
   } else {
     ids = [
       ...PESTANAS_BASE,
       'perfil',
       'plantilla',
       'usuarios',
-      ...(sesion.estado.rol === 'super_admin' ? ['empresas'] : []),
+      ...(sesion.estado.rol === 'super_admin' ? ['empresas', 'mensajes'] : ['soporte']),
     ]
   }
   // Las pantallas de una vista que el superadministrador ocultó (o cuyo plazo venció) **no salen
@@ -337,7 +343,7 @@ const AREAS = [
     id: 'empresa',
     etiqueta: 'Mi empresa',
     pista: 'Tus datos, tu equipo y tu Excel',
-    pestanas: ['perfil', 'plantilla', 'usuarios', 'empresas'],
+    pestanas: ['perfil', 'plantilla', 'usuarios', 'soporte', 'empresas', 'mensajes'],
   },
 ]
 
@@ -359,7 +365,7 @@ const pantallaActual = computed(() => PANTALLAS[pestana.value] || { etiqueta: ''
 
 // Pantallas que traen su propia cabecera, con más que un título (pestañas, contadores, acciones).
 // En ellas el título del panel sobra: saldría el mismo nombre dos veces, uno encima del otro.
-const CON_CABECERA_PROPIA = new Set(['asistente', 'propuestas', 'radar', 'mercado', 'documentos', 'misofertas'])
+const CON_CABECERA_PROPIA = new Set(['mensajes', 'asistente', 'propuestas', 'radar', 'mercado', 'documentos', 'misofertas'])
 
 /** El motivo del cierre para el menú: vacío si la pantalla está abierta. */
 function motivoCierre(id) {
@@ -686,6 +692,20 @@ watch(
   { deep: true },
 )
 
+// Mensajes de soporte sin leer, para la insignia del menú: respuestas de CercoApp para la empresa,
+// mensajes de las empresas para el superadministrador. Una pregunta por minuto y por pestaña visible.
+const MS_REVISION_MENSAJES = 60_000
+const mensajesNuevos = ref({})
+let revisorMensajes = null
+async function contarMensajesNuevos() {
+  try {
+    const { sin_leer: cuantos } = await api.soporteSinLeer()
+    mensajesNuevos.value = { [sesion.esDePlataforma.value ? 'mensajes' : 'soporte']: cuantos || 0 }
+  } catch {
+    /* la insignia es un extra: si falla, el menú sigue igual */
+  }
+}
+
 onMounted(async () => {
   // La familia de la pestaña con la que se abre. Tiene que fijarse **aquí** y no solo al pulsar la
   // pestaña: como el panel arranca ya en «Ínfimas cuantías», sin esto la primera carga traería las
@@ -715,12 +735,18 @@ onMounted(async () => {
   // enseñando lo de antes, incluso con la necesidad ya guardada y su CPC ya leído.
   revisorNovedades = setInterval(revisarNovedades, MS_REVISION_NOVEDADES)
   document.addEventListener('visibilitychange', alVolverALaPestana)
+
+  contarMensajesNuevos()
+  revisorMensajes = setInterval(() => {
+    if (!document.hidden) contarMensajesNuevos()
+  }, MS_REVISION_MENSAJES)
 })
 
 onBeforeUnmount(() => {
   clearTimeout(temporizador)
   clearInterval(revisorNovedades)
   clearInterval(revisorVistas)
+  clearInterval(revisorMensajes)
   document.removeEventListener('visibilitychange', alVolverALaPestana)
   // Aquí se avisaba al servidor del cierre de la ventana, y ese aviso revocaba la sesión. Se quitó
   // por dos motivos: al recargar la página no salta, pero **cualquier desmontaje del panel sí** —y
@@ -785,6 +811,7 @@ const ultimaActualizacion = computed(() =>
         :abierto="menuAbierto"
         :es-movil="esMovil"
         :cuentas="datos.estado.totalesPorCategoria"
+        :nuevos="mensajesNuevos"
         :motivo-cierre="motivoCierre"
         @elegir="abrirPestana"
         @alternar-plegado="alternarPlegado"
@@ -1016,6 +1043,13 @@ const ultimaActualizacion = computed(() =>
             <section v-if="sesion.esDePlataforma.value && visitada('empresas')" v-show="pestana === 'empresas'">
               <PanelEmpresas />
               <ComprasIa />
+            </section>
+
+            <section v-if="sesion.esDePlataforma.value && visitada('mensajes')" v-show="pestana === 'mensajes'">
+              <ChatSoporte modo="plataforma" :activa="pestana === 'mensajes'" @leido="contarMensajesNuevos" />
+            </section>
+            <section v-if="!sesion.esDePlataforma.value && visitada('soporte')" v-show="pestana === 'soporte'">
+              <ChatSoporte modo="empresa" :activa="pestana === 'soporte'" @leido="contarMensajesNuevos" />
             </section>
 
             <section v-show="pestana === 'infimas' && !pestanaCerrada('infimas')">

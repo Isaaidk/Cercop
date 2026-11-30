@@ -54,6 +54,7 @@ from contratacion.infraestructura.adaptadores.entrada.http.routers import (
     radar,
     salud,
     seguimiento,
+    soporte,
     tdr,
     terminos,
     usuarios,
@@ -294,6 +295,7 @@ def crear_app(ajustes: Ajustes | None = None) -> FastAPI:
     aplicacion.include_router(radar.router)
     aplicacion.include_router(notificaciones.router)
     aplicacion.include_router(seguimiento.router)
+    aplicacion.include_router(soporte.router)
     aplicacion.include_router(asistente.router)
     aplicacion.include_router(mercado.router)
     aplicacion.include_router(tdr.router)
