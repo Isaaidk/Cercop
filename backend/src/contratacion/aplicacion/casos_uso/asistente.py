@@ -49,6 +49,7 @@ from contratacion.aplicacion.puertos.asistente import (
 )
 from contratacion.aplicacion.puertos.usuarios import RepositorioUsuarios
 from contratacion.dominio.acceso import Vista, fuentes_para_vistas
+from contratacion.dominio.cercoapp import DESCRIPCION_CERCOAPP, REGLA_PLATAFORMA
 from contratacion.dominio.creditos import COSTO_PREGUNTA
 from contratacion.dominio.errores import DatoInvalido, EstadoInvalido, NoEncontrado, SinCreditos
 from contratacion.dominio.intencion import Intencion, TipoIntencion, detectar
@@ -95,6 +96,10 @@ _SALUDO = (
     "y a darles seguimiento. Escríbeme como le hablarías a una persona."
 )
 _AYUDA = (
+    "CercoApp es una plataforma para empresas que venden al Estado: te ayuda a encontrar compras "
+    "públicas del SERCOP (ínfimas cuantías, procesos y subastas), a preparar y firmar tus "
+    "proformas y a seguirlas hasta la adjudicación. Si tienes un problema, escríbenos en "
+    "«Mi empresa → Soporte».\n\n"
     "Esto es lo que puedo hacer por ti:\n"
     "• Recomendarte ínfimas que encajan con tu empresa.\n"
     "• Mostrarte las ínfimas y procesos que aún no están adjudicados.\n"
@@ -151,6 +156,7 @@ def _sistema(empresa: dict[str, Any], hoy: str) -> str:
         "alerta «de lo que vendo» usa estos CPC y palabras. Si el perfil trae CPC o palabras, "
         "nunca digas que la empresa no tiene nada cargado. Para procesos o ínfimas que aún no "
         "están adjudicados usa sin_adjudicar.\n"
+        f"{DESCRIPCION_CERCOAPP}\n{REGLA_PLATAFORMA}\n"
         f"Hoy es {hoy} (hora de Ecuador).\n"
         f"Empresa: {empresa.get('nombre') or 'sin nombre'}. "
         f"RUC: {empresa.get('ruc') or 'no registrado'}.\n"

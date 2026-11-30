@@ -174,6 +174,34 @@ _AYUDA = (
     "menu",
     "opciones",
 )
+# «¿Qué es esta plataforma?», «¿para qué sirve CercoApp?»: hace falta la pregunta **y** que hable
+# de la plataforma, para no tomar por ayuda «¿para qué sirve el RUP?».
+_PREGUNTA_QUE_ES = (
+    "que es",
+    "para que",
+    "de que se trata",
+    "que hace",
+    "como funciona",
+    "como se usa",
+)
+_LA_PLATAFORMA = (
+    "plataforma",
+    "cercoapp",
+    "cerco app",
+    "cerco",
+    "aplicacion",
+    "aplicativo",
+    "app",
+    "pagina",
+    "sistema",
+    "esto",
+)
+
+
+def _pregunta_por_la_plataforma(plano: str) -> bool:
+    return _tiene(plano, _PREGUNTA_QUE_ES) and _tiene(plano, _LA_PLATAFORMA)
+
+
 # Verbos que piden algo nuevo o una búsqueda con filtros: siempre van al modelo.
 _ACCIONES_LIBRES = (
     "crea",
@@ -420,6 +448,8 @@ def detectar(texto: str) -> Intencion:
     if all(palabra in _PALABRAS_SALUDO for palabra in palabras) and _tiene(plano, _SALUDOS):
         return Intencion(TipoIntencion.SALUDO)
     if _tiene(plano, _AYUDA) and len(palabras) <= 8:
+        return Intencion(TipoIntencion.AYUDA)
+    if _pregunta_por_la_plataforma(plano) and len(palabras) <= 10:
         return Intencion(TipoIntencion.AYUDA)
 
     if _tiene(plano, _ALERTAS) and len(palabras) <= 8:

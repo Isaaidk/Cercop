@@ -14,6 +14,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '@/api/endpoints'
 import { tdrActivo } from '@/stores/tdrActivo'
 
+const emit = defineEmits(['ir'])
+
 const props = defineProps({
   /** Se esconde en pantallas que ya son un chat (asistente, soporte) para no taparlas. */
   oculto: { type: Boolean, default: false },
@@ -25,6 +27,8 @@ const pregunta = ref('')
 const pensando = ref(false)
 const entrada = ref(null)
 const chat = ref(null)
+// La conversación del asistente general (sin TDR), para que recuerde lo que se habló.
+let conversacionId = null
 
 const conTdr = computed(() => Boolean(tdrActivo.lecturaId))
 
@@ -36,11 +40,12 @@ const EJEMPLOS_TDR = [
   '¿Qué requisitos me faltan?',
 ]
 const EJEMPLOS_GENERALES = [
+  '¿Qué es CercoApp?',
   '¿Qué oportunidades nuevas tengo?',
-  '¿Cómo preparo una proforma?',
-  '¿Qué es una ínfima cuantía?',
+  '¿Qué ínfimas no están adjudicadas?',
+  'Mis alertas',
 ]
-const ejemplos = computed(() => (conTdr.value ? [...EJEMPLOS_TDR, EJEMPLOS_GENERALES[0]] : EJEMPLOS_GENERALES))
+const ejemplos = computed(() => (conTdr.value ? EJEMPLOS_TDR : EJEMPLOS_GENERALES))
 
 function alternar() {
   abierto.value = !abierto.value
@@ -61,8 +66,22 @@ async function preguntar(texto) {
   pensando.value = true
   bajar()
   try {
-    const respuesta = await api.preguntar(consulta, tdrActivo.lecturaId || null)
-    conversacion.value.push({ quien: 'asistente', ...respuesta })
+    if (tdrActivo.lecturaId) {
+      // Con un TDR leído: el asistente del TDR responde sobre él.
+      const respuesta = await api.preguntar(consulta, tdrActivo.lecturaId)
+      conversacion.value.push({ quien: 'asistente', ...respuesta })
+    } else {
+      // Sin TDR: el asistente general (oportunidades, alertas, procesos, qué es CercoApp…).
+      const respuesta = await api.asistenteEnviar({ texto: consulta, conversacion_id: conversacionId })
+      conversacionId = respuesta.conversacion?.id || conversacionId
+      const ultimo = (respuesta.mensajes || []).at(-1) || {}
+      conversacion.value.push({
+        quien: 'asistente',
+        texto: ultimo.texto || 'No encontré una respuesta clara.',
+        tarjetas: ultimo.tarjetas?.length || 0,
+        sugerencias: (ultimo.sugerencias || []).slice(0, 3),
+      })
+    }
   } catch (fallo) {
     conversacion.value.push({ quien: 'asistente', texto: fallo.message, fallo: true })
   } finally {
@@ -199,6 +218,14 @@ watch(
           <small v-for="fuente in mensaje.fuentes || []" :key="fuente.consultado_en">
             Fuente: {{ fuente.origen }} · {{ fechaLegible(fuente.consultado_en) }}
           </small>
+          <button v-if="mensaje.tarjetas" type="button" class="flotante__ver" @click="emit('ir', 'asistente')">
+            Ver los {{ mensaje.tarjetas }} resultados en el Asistente →
+          </button>
+          <div v-if="mensaje.sugerencias?.length && n === conversacion.length - 1" class="flotante__ejemplos flotante__sugerencias">
+            <button v-for="sugerencia in mensaje.sugerencias" :key="sugerencia" type="button" class="flotante__chip" :disabled="pensando" @click="preguntar(sugerencia)">
+              {{ sugerencia }}
+            </button>
+          </div>
         </div>
         <div v-if="pensando" class="flotante__burbuja flotante__burbuja--asistente flotante__pensando" aria-label="Pensando">
           <span></span><span></span><span></span>
@@ -250,6 +277,8 @@ watch(
 .flotante__burbuja small { display: block; margin-top: var(--e-2); color: var(--texto-tenue); font-size: 0.7rem; }
 .flotante__burbuja--usuario { align-self: flex-end; border-top-right-radius: 3px; background: var(--ia); color: var(--ia-sobre); }
 .flotante__burbuja--asistente { align-self: flex-start; border: 1px solid var(--ia-borde); border-top-left-radius: 3px; background: var(--superficie); color: var(--texto); }
+.flotante__ver { display: block; margin-top: var(--e-2); padding: 0; border: 0; background: none; color: var(--ia-fuerte); font: inherit; font-size: var(--t-xs); font-weight: 650; cursor: pointer; }
+.flotante__sugerencias { margin-top: var(--e-2); }
 .flotante__burbuja--fallo { border-color: var(--error); background: var(--error-suave); color: var(--error); }
 .flotante__pensando { display: flex; gap: 4px; padding: 12px 14px; }
 .flotante__pensando span { width: 7px; height: 7px; border-radius: 50%; background: var(--ia); animation: punto 1.2s infinite ease-in-out; }

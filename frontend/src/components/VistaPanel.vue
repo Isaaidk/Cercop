@@ -906,7 +906,7 @@ const ultimaActualizacion = computed(() =>
       <div class="panel__area">
         <!-- La bolita del asistente, en todas las pantallas. Se esconde en las que ya son un chat. -->
         <Teleport to="body">
-          <AsistenteFlotante :oculto="['asistente', 'soporte', 'mensajes'].includes(pestana)" />
+          <AsistenteFlotante :oculto="['asistente', 'soporte', 'mensajes'].includes(pestana)" @ir="abrirPestana" />
         </Teleport>
         <Teleport to="body">
           <Transition name="aviso-chat">

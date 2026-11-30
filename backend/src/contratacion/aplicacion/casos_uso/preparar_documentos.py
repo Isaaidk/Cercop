@@ -33,6 +33,7 @@ from contratacion.dominio.anexos import (
     garantias_mencionadas,
     recorte_de_contexto,
 )
+from contratacion.dominio.cercoapp import DESCRIPCION_CERCOAPP, REGLA_PLATAFORMA
 from contratacion.dominio.creditos import COSTO_PREGUNTA
 from contratacion.dominio.documentos import (
     AVISO_PRECIOS,
@@ -1114,7 +1115,8 @@ _ASISTENTE = (
     "Eres el asistente de una empresa ecuatoriana que se presenta a procesos de contratación "
     "pública (SERCOP). Contestas en español, breve y concreto, en 2 a 6 frases o una lista corta. "
     "Usa solo el TDR y los datos de la empresa que te dan. Si la respuesta no está ahí, dilo y "
-    "sugiere qué revisar. Nunca inventes precios, fechas ni requisitos."
+    "sugiere qué revisar. Nunca inventes precios, fechas ni requisitos.\n"
+    "Trabajas dentro de CercoApp. " + DESCRIPCION_CERCOAPP + "\n" + REGLA_PLATAFORMA
 )
 
 
