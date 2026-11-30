@@ -6,11 +6,11 @@
  * aquí, el servidor solo guarda los datos. La librería (jsPDF) se carga recién al descargar, así que
  * no pesa en la carga del panel.
  *
- * Por defecto la primera página copia el «Modelo de proforma» de ínfima cuantía que entregan las
- * entidades (`formato_proforma: 'infima'`): «PROFORMA», cliente, proveedor, tabla N° | DESCRIPCIÓN |
- * CANTIDAD | UNIDAD DE MEDIDA | VALOR UNITARIO | VALOR TOTAL, totales con base imponible e IVA,
- * condiciones y «Atentamente» con el único recuadro de firma. El formulario del SOCE de antes sigue
- * disponible con `formato_proforma: 'soce'`. Detrás van las páginas finales que la persona elige
+ * Por defecto, el formato CercoApp (`formato_proforma: 'soce'`, el que pidió el cliente el
+ * 2026-11-30): barra verde con el título, bloques Entidad, Información de la proforma y Datos del
+ * oferente, recuadro de firma, objeto y la tabla Ítem | CPC | Producto | Descripción | Cantidad |
+ * Unidad | Valor unitario | Valor total. El «Modelo de proforma» de ínfima cuantía de algunas
+ * entidades sigue disponible con `formato_proforma: 'infima'`. Detrás van las páginas finales que la persona elige
  * (`PAGINAS_FINALES`, `extras.paginas_finales`): respaldo, cumplimiento de los TDR, declaración,
  * carta de compromiso y Formulario de Perfil de Integridad.
  *
@@ -89,7 +89,9 @@ function diasEnMayuscula(valor) {
   const texto = String(valor ?? '').trim()
   if (!texto) return ''
   const dias = texto.match(/^\s*(\d+)\s*(d[ií]as?)?/i)
-  return dias && dias[2] ? `${dias[1]} DÍAS` : texto.toUpperCase().slice(0, 90)
+  // «45» solo también es «45 DÍAS»: la vigencia se guarda como número.
+  if (dias && (dias[2] || /^\d+$/.test(texto))) return `${dias[1]} DÍAS`
+  return texto.toUpperCase().slice(0, 90)
 }
 
 function fechaCorta(valor) {
@@ -201,8 +203,8 @@ export function tituloSinObjeto(documento = {}) {
  * (barras de color, columna CPC), que sigue disponible con `extras.formato_proforma = 'soce'`.
  */
 export const FORMATOS_PROFORMA = [
-  { id: 'infima', etiqueta: 'Modelo de proforma de ínfima cuantía', descripcion: 'Cliente, proveedor, tabla de ítems, totales con IVA, condiciones y firma, como el modelo de las entidades.' },
-  { id: 'soce', etiqueta: 'Formulario del SOCE', descripcion: 'El formato anterior, con la columna CPC y los bloques de color.' },
+  { id: 'soce', etiqueta: 'Formato CercoApp (recomendado)', descripcion: 'Entidad, información de la proforma, oferente, firma, objeto y la tabla con CPC, con los bloques de color.' },
+  { id: 'infima', etiqueta: 'Modelo de proforma de ínfima cuantía', descripcion: 'Cliente, proveedor, tabla de ítems, totales con IVA, condiciones y firma, como el modelo de algunas entidades.' },
 ]
 
 /**
@@ -245,11 +247,11 @@ export const PAGINAS_FINALES = [
 
 const SOLO_OFERTA = new Set(['compromiso', 'integridad'])
 
-/** El formato elegido; sin elección, el modelo de ínfima (la cotización conserva el del SOCE). */
+/** El formato elegido; sin elección, el formato CercoApp (`soce`), el que pidió el cliente. */
 export function formatoDe(documento = {}) {
   const elegido = (documento.extras || {}).formato_proforma
   if (FORMATOS_PROFORMA.some((f) => f.id === elegido)) return elegido
-  return documento.tipo === 'cotizacion' ? 'soce' : 'infima'
+  return 'soce'
 }
 
 /** `{ respaldo: true, … }`: lo elegido en `extras.paginas_finales`, o lo de por defecto. */
@@ -545,7 +547,7 @@ class Maquetador {
     this.y += 5.5
     this.celda(10, this.y, ANCHO, 8, [`Fecha ${fechaCorta(extras.fecha)}`], { estilo: 'bold' })
     this.y += 8
-    const lugar = [e.ciudad || e.canton, e.pais || 'Ecuador'].filter(Boolean).join(' - ')
+    const lugar = [e.ciudad || e.canton, String(e.pais || 'Ecuador').toUpperCase()].filter(Boolean).join(' - ')
     this.celda(10, this.y, ANCHO, 6, [limpio(lugar)], { estilo: 'bold' })
     this.y += 6
   }

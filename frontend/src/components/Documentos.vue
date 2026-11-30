@@ -25,6 +25,7 @@ import { esImagen, textoDeArchivo } from '@/utils/ocr'
 import { presupuestoValido, usoDelPresupuesto } from '@/utils/presupuesto'
 import { textoLegible } from '@/utils/textoTdr'
 import { tdrActivo } from '@/stores/tdrActivo'
+import { sonarMensaje } from '@/utils/sonido'
 import { tituloLibre, tituloRepetido } from '@/utils/titulos'
 
 const { armarProformaPdf, nombreDeDescarga } = generadorPdf
@@ -1202,9 +1203,70 @@ function aplicarBorrador(datos) {
   }
 }
 
+// Progreso visible mientras la IA redacta: el modelo avanzado puede tardar uno o dos minutos y,
+// sin nada que se mueva junto al botón, parecía colgado. Al terminar queda un resumen de lo que
+// llenó, junto al botón, para que no haya duda de que lo hizo.
+const PASOS_IA = [
+  'Leyendo el TDR…',
+  'Revisando los requisitos y las condiciones…',
+  'Cruzando con los datos de tu empresa…',
+  'Redactando la carta de presentación…',
+  'Respondiendo cada requisito del TDR…',
+  'Revisando que no falte nada…',
+]
+const segundosIa = ref(0)
+const resultadoIa = ref(null)
+const falloIa = ref('')
+let relojIa = null
+onBeforeUnmount(() => clearInterval(relojIa))
+const pasoIa = computed(() => PASOS_IA[Math.min(PASOS_IA.length - 1, Math.floor(segundosIa.value / 12))])
+const avanceIa = computed(() => {
+  // Avance estimado (no real): rápido al principio y frenando cerca del final, sin llegar al 100 %.
+  const esperado = modeloElegido.value?.codigo === 'avanzado' ? 110 : 40
+  return Math.min(95, Math.round(100 * (1 - Math.exp(-segundosIa.value / (esperado / 2)))))
+})
+
+function tiempoLegible(segundos) {
+  const minutos = Math.floor(segundos / 60)
+  const resto = segundos % 60
+  return minutos ? `${minutos} min ${String(resto).padStart(2, '0')} s` : `${resto} s`
+}
+
+function resumenDeLoLlenado(datos) {
+  const partes = []
+  if (datos.carta) partes.push('la carta de presentación')
+  const condiciones = Object.values(datos.condiciones || {}).filter(Boolean).length
+  if (condiciones) partes.push(`${condiciones} ${condiciones === 1 ? 'condición' : 'condiciones'}`)
+  const respuestas = (datos.cumplimiento || []).length
+  if (respuestas) partes.push(`${respuestas} ${respuestas === 1 ? 'respuesta' : 'respuestas'} a los requisitos del TDR`)
+  if (datos.alcance) partes.push('el alcance')
+  if ((datos.experiencia || []).length) partes.push('la experiencia')
+  return partes
+}
+
+function avisarFinDeIa(texto) {
+  sonarMensaje()
+  if (document.hidden) {
+    const titulo = document.title
+    document.title = `✓ ${texto}`
+    const volver = () => {
+      document.title = titulo
+      document.removeEventListener('visibilitychange', volver)
+    }
+    document.addEventListener('visibilitychange', volver)
+  }
+}
+
 function armar(conIa) {
   return ejecutar(async () => {
     generando.value = conIa ? 'ia' : 'plantilla'
+    resultadoIa.value = null
+    falloIa.value = ''
+    if (conIa) {
+      segundosIa.value = 0
+      clearInterval(relojIa)
+      relojIa = setInterval(() => { segundosIa.value += 1 }, 1000)
+    }
     aviso.value = conIa
       ? modeloElegido.value?.codigo === 'avanzado'
         ? 'El modelo avanzado está leyendo el TDR con calma: puede tardar hasta un par de minutos…'
@@ -1220,6 +1282,16 @@ function armar(conIa) {
       })
       aplicarBorrador(datos)
       if (datos.saldo != null && creditos.value) creditos.value.disponibles = datos.saldo
+      if (conIa) {
+        resultadoIa.value = {
+          segundos: segundosIa.value,
+          modelo: modeloElegido.value?.nombre || '',
+          llenado: resumenDeLoLlenado(datos),
+          conIa: datos.origen === 'ia',
+          aviso: datos.aviso || '',
+        }
+        avisarFinDeIa('Proforma lista')
+      }
       aviso.value =
         datos.aviso ||
         (datos.origen === 'ia'
@@ -1228,9 +1300,11 @@ function armar(conIa) {
     } catch (fallo) {
       if (fallo.codigo === 'sin_creditos') verCompras.value = true
       aviso.value = ''
+      if (conIa) falloIa.value = `${fallo.message} Si se descontaron créditos, se devolvieron.`
       throw fallo
     } finally {
       generando.value = ''
+      clearInterval(relojIa)
     }
   })
 }
@@ -2159,6 +2233,36 @@ watch(paso, async (nuevo) => {
             </button>
           </div>
         </div>
+
+        <div v-if="generando === 'ia'" class="docs__progreso-ia" role="status" aria-live="polite">
+          <div class="docs__progreso-cabeza">
+            <span class="docs__progreso-girando" aria-hidden="true"></span>
+            <strong>{{ pasoIa }}</strong>
+            <span class="docs__progreso-tiempo numeros">{{ tiempoLegible(segundosIa) }}</span>
+          </div>
+          <div class="docs__progreso-barra" aria-hidden="true"><span :style="{ width: `${avanceIa}%` }"></span></div>
+          <small>
+            {{ modeloElegido?.codigo === 'avanzado'
+              ? 'El modelo avanzado razona el TDR completo: suele tardar entre 1 y 3 minutos.'
+              : 'Suele tardar menos de un minuto.' }}
+            Puedes seguir en otra pestaña: te avisamos con un sonido cuando termine. No cierres esta.
+          </small>
+        </div>
+
+        <div v-else-if="resultadoIa" :class="['docs__resultado-ia', { 'docs__resultado-ia--plantilla': !resultadoIa.conIa }]" role="status">
+          <span class="docs__resultado-icono" aria-hidden="true">✓</span>
+          <div>
+            <strong>
+              {{ resultadoIa.conIa ? `Listo: la IA${resultadoIa.modelo ? ` (${resultadoIa.modelo})` : ''} redactó tu proforma` : 'Listo con la plantilla' }}
+              en {{ tiempoLegible(resultadoIa.segundos) }}.
+            </strong>
+            <p v-if="resultadoIa.llenado.length">Llenó {{ resultadoIa.llenado.join(', ') }}. Revísalo abajo y escribe tus precios.</p>
+            <p v-if="resultadoIa.aviso">{{ resultadoIa.aviso }}</p>
+          </div>
+          <button type="button" class="docs__resultado-cerrar" aria-label="Cerrar" @click="resultadoIa = null">×</button>
+        </div>
+
+        <p v-else-if="falloIa" class="docs__mensaje docs__mensaje--error" role="alert">{{ falloIa }}</p>
         <div v-if="!creditos || creditos.ia_activa" class="docs__modelos" role="radiogroup" aria-label="Modelo de IA">
           <span class="docs__modelos-titulo">Modelo de IA para redactar</span>
           <button
@@ -3287,6 +3391,19 @@ watch(paso, async (nuevo) => {
 .docs__redactar-texto { display: grid; gap: 2px; font-size: var(--t-sm); }
 .docs__redactar-texto small { color: var(--texto-suave); font-size: var(--t-xs); }
 .docs__redactar-botones { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.docs__progreso-ia { display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-3) var(--e-4); border: 1px solid var(--ia-borde); border-radius: var(--r-2); background: var(--ia-tenue); }
+.docs__progreso-cabeza { display: flex; align-items: center; gap: var(--e-2); color: var(--ia-fuerte); font-size: var(--t-sm); }
+.docs__progreso-tiempo { margin-left: auto; color: var(--texto-suave); font-size: var(--t-xs); font-weight: 600; }
+.docs__progreso-girando { width: 16px; height: 16px; flex: none; border: 2px solid var(--ia-borde); border-top-color: var(--ia); border-radius: 50%; animation: girar 0.9s linear infinite; }
+.docs__progreso-barra { height: 6px; overflow: hidden; border-radius: var(--r-redondo); background: var(--ia-suave); }
+.docs__progreso-barra span { display: block; height: 100%; border-radius: inherit; background: var(--ia-degradado); transition: width 1s linear; }
+.docs__progreso-ia small { color: var(--texto-suave); font-size: var(--t-xs); line-height: 1.45; }
+.docs__resultado-ia { display: flex; align-items: flex-start; gap: var(--e-3); padding: var(--e-3) var(--e-4); border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--borde)); border-radius: var(--r-2); background: var(--ok-suave); font-size: var(--t-sm); line-height: 1.5; }
+.docs__resultado-ia p { margin-top: 2px; color: var(--texto-suave); }
+.docs__resultado-icono { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ok); color: #fff; font-weight: 700; }
+.docs__resultado-cerrar { margin-left: auto; padding: 0 4px; border: 0; background: none; color: var(--texto-tenue); font-size: 18px; line-height: 1; cursor: pointer; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .docs__progreso-girando { animation: none; } }
 .docs__boton-ia { border: 1px solid var(--ia-borde); background: var(--ia-tenue); color: var(--ia-fuerte); }
 .docs__boton-ia:hover:not(:disabled) { background: var(--ia-suave); }
 .docs__saldo { margin-top: 0; background: var(--superficie-3); color: var(--texto-suave); }

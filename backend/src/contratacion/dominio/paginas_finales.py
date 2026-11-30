@@ -31,12 +31,15 @@ _SOLO_OFERTA = {"compromiso", "integridad"}
 
 
 def formato_de(documento: Mapping[str, Any]) -> str:
-    """El formato elegido; sin elección, el modelo de ínfima para la proforma y el SOCE para la
-    cotización (que no es una oferta)."""
+    """El formato elegido; sin elección, el formato CercoApp (`soce`) para todo documento.
+
+    Era el modelo de ínfima para la proforma; el cliente pidió volver a este diseño (2026-11-30).
+    El modelo de ínfima sigue disponible eligiéndolo.
+    """
     elegido = str((documento.get("extras") or {}).get("formato_proforma") or "")
     if elegido in FORMATOS:
         return elegido
-    return FORMATO_SOCE if documento.get("tipo") == "cotizacion" else FORMATO_INFIMA
+    return FORMATO_SOCE
 
 
 def paginas_activas(documento: Mapping[str, Any]) -> dict[str, bool]:

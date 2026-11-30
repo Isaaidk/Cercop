@@ -1306,8 +1306,8 @@ def pdf_ficha(documento: dict[str, Any]) -> bytes:
 def armar_proforma(documento: dict[str, Any]) -> tuple[bytes, list[Caja]]:
     """Proforma o cotización maquetada, con los recuadros de firma que dejó en cada página.
 
-    Por defecto, el modelo de proforma de ínfima cuantía (`extras.formato_proforma = "infima"`);
-    el formulario del SOCE de antes sigue disponible con `"soce"`. Las páginas finales son las que
+    Por defecto, el formato CercoApp (`extras.formato_proforma = "soce"`); el modelo de proforma
+    de ínfima cuantía sigue disponible con `"infima"`. Las páginas finales son las que
     eligió la persona (`extras.paginas_finales`).
     """
     documento = _imprimible(documento)

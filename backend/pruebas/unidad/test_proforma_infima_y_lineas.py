@@ -181,6 +181,9 @@ def _documento(**extras: Any) -> dict[str, Any]:
         "lineas": cifras["lineas"],
         "cifras": cifras,
         "extras": {
+            # Estas pruebas son del modelo de ínfima: se pide explícitamente (el de por defecto es
+            # el formato CercoApp, «soce»).
+            "formato_proforma": "infima",
             "fecha": "21/11/2026",
             "codigo": "NIC-1768152560001-2026-00012",
             "entidad": {"ruc": "1768152560001", "direccion": "García Moreno N1-47, Quito"},

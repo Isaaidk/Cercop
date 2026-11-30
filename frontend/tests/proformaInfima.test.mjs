@@ -35,6 +35,8 @@ const documento = {
   ],
   cifras: { subtotal: 28.38, impuesto: 4.26, impuesto_porcentaje: 15, total: 32.64 },
   extras: {
+    // Este archivo prueba el modelo de ínfima: se pide explícitamente (el de por defecto es el SOCE).
+    formato_proforma: 'infima',
     fecha: '21/11/2026',
     entidad: { ruc: '1768152560001', direccion: 'García Moreno N1-47, Quito' },
     empresa: { razon_social: 'FERRETERÍA EL CLAVO S.A.', ruc: '1792345678001', telefono: '02 245 6789', email: 'ventas@elclavo.ec', direccion: 'Av. 10 de Agosto', ciudad: 'Quito' },
@@ -60,9 +62,9 @@ test('páginas activas: por defecto, elección explícita y compatibilidad con i
   assert.equal(cotizacion.integridad, false)
 })
 
-test('el formato por defecto de la proforma es el modelo de ínfima', () => {
-  assert.equal(formatoDe({ tipo: 'proforma' }), 'infima')
-  assert.equal(formatoDe({ tipo: 'proforma', extras: { formato_proforma: 'soce' } }), 'soce')
+test('el formato por defecto de la proforma es el formato CercoApp (SOCE)', () => {
+  assert.equal(formatoDe({ tipo: 'proforma' }), 'soce')
+  assert.equal(formatoDe({ tipo: 'proforma', extras: { formato_proforma: 'infima' } }), 'infima')
   assert.equal(formatoDe({ tipo: 'cotizacion' }), 'soce')
 })
 
