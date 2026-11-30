@@ -229,12 +229,15 @@ const PANTALLAS = {
   ofertas: {
     etiqueta: 'Procesos con oferta',
     pista: 'Subastas, licitaciones y demás procesos publicados en el portal.',
+    // En desarrollo: el menú le pone la etiqueta «Beta» y la pantalla, un aviso.
+    beta: true,
   },
   // La misma pantalla de procesos con la Subasta Inversa Electrónica ya elegida (QA ciclo 3). Solo
   // cambia el punto de partida: los filtros, la tabla y la descarga son los de «Procesos».
   subastas: {
     etiqueta: 'Subastas inversas',
     pista: 'Subastas inversas electrónicas publicadas, con su presupuesto referencial.',
+    beta: true,
   },
   // El mapa sí deja elegir familia, porque su pregunta es otra: «dónde».
   mapa: { etiqueta: 'Mapa', pista: 'Dónde se está comprando. Pulsa una provincia para filtrar.' },
@@ -1168,12 +1171,28 @@ const ultimaActualizacion = computed(() =>
             </section>
 
             <section v-if="visitada('ofertas')" v-show="pestana === 'ofertas' && !pestanaCerrada('ofertas')">
+<p class="panel__beta" role="note">
+                <span class="panel__beta-etiqueta">Beta</span>
+                <span>
+                  <strong>Versión beta, en desarrollo.</strong> Esta sección aún se está construyendo y no
+                  podemos garantizar su correcto funcionamiento: algunos datos pueden faltar o no estar al
+                  día. Antes de ofertar, confirma la información en el portal de Compras Públicas.
+                </span>
+              </p>
               <OfertasTab @preparar="prepararOferta" />
             </section>
             <section
               v-if="visitada('subastas')"
               v-show="pestana === 'subastas' && !pestanaCerrada('subastas')"
             >
+              <p class="panel__beta" role="note">
+                <span class="panel__beta-etiqueta">Beta</span>
+                <span>
+                  <strong>Versión beta, en desarrollo.</strong> Esta sección aún se está construyendo y no
+                  podemos garantizar su correcto funcionamiento: algunos datos pueden faltar o no estar al
+                  día. Antes de ofertar, confirma la información en el portal de Compras Públicas.
+                </span>
+              </p>
               <OfertasTab
                 :tipos-iniciales="['Subasta Inversa Electrónica']"
                 titulo="Subastas inversas electrónicas"
@@ -1759,4 +1778,32 @@ const ultimaActualizacion = computed(() =>
 .aviso-chat__abrir { flex: none; color: var(--acento); font-size: var(--t-xs); font-weight: 700; }
 .aviso-chat-enter-active, .aviso-chat-leave-active { transition: opacity 220ms ease, transform 220ms ease; }
 .aviso-chat-enter-from, .aviso-chat-leave-to { opacity: 0; transform: translateY(-10px); }
+
+/* Aviso de sección en beta (Procesos con oferta, Subastas inversas). */
+.panel__beta {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e-3);
+  margin-bottom: var(--e-4);
+  padding: var(--e-3) var(--e-4);
+  border: 1px solid color-mix(in srgb, #d97706 35%, var(--borde));
+  border-radius: var(--r-2);
+  background: color-mix(in srgb, #f59e0b 9%, var(--superficie));
+  color: var(--texto-suave);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+}
+.panel__beta strong { color: var(--texto); }
+.panel__beta-etiqueta {
+  flex: none;
+  margin-top: 1px;
+  padding: 1px 8px;
+  border-radius: var(--r-redondo);
+  background: #d97706;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 </style>

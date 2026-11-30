@@ -121,6 +121,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', alPulsarTecla))
               <span v-if="opcion.id === 'asistente' && !soloIconos()" class="menu__ia" title="Con inteligencia artificial">
                 <IconoPanel nombre="chispas" :tamano="12" /> IA
               </span>
+              <span v-if="opcion.beta && !soloIconos()" class="menu__beta" title="Versión beta, en desarrollo">Beta</span>
               <span
                 v-if="nuevos[opcion.id]"
                 class="menu__nuevos numeros"
@@ -396,6 +397,21 @@ onBeforeUnmount(() => document.removeEventListener('keydown', alPulsarTecla))
 
 .menu__item:has(.menu__nuevos--punto) {
   position: relative;
+}
+
+/* Secciones en desarrollo. */
+.menu__beta {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--r-redondo);
+  background: color-mix(in srgb, #f59e0b 18%, transparent);
+  color: #d97706;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  text-transform: uppercase;
 }
 
 /* Mensajes sin leer: número rojo como en WhatsApp. Plegado, va encima del icono. */
