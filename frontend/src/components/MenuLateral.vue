@@ -127,7 +127,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', alPulsarTecla))
                 :class="{ 'menu__nuevos--punto': soloIconos() }"
                 :aria-label="`${nuevos[opcion.id]} sin leer`"
               >
-                {{ soloIconos() ? '' : nuevos[opcion.id] > 99 ? '99+' : nuevos[opcion.id] }}
+                {{ nuevos[opcion.id] > 99 ? '99+' : nuevos[opcion.id] }}
               </span>
               <span
                 v-if="!soloIconos() && cuentas[opcion.id]"
@@ -398,26 +398,41 @@ onBeforeUnmount(() => document.removeEventListener('keydown', alPulsarTecla))
   position: relative;
 }
 
+/* Mensajes sin leer: número rojo como en WhatsApp. Plegado, va encima del icono. */
 .menu__nuevos {
   margin-left: auto;
   min-width: 20px;
-  padding: 1px 6px;
+  height: 20px;
+  padding: 0 6px;
   border-radius: var(--r-redondo);
-  background: var(--acento);
+  background: #e5384a;
   color: #fff;
   font-size: 0.7rem;
   font-weight: 700;
+  line-height: 20px;
   text-align: center;
+  box-shadow: 0 0 0 2px var(--superficie);
+  animation: menu-latido 1.8s ease-in-out 2;
 }
 
 .menu__nuevos--punto {
   position: absolute;
-  top: 6px;
-  right: 8px;
-  min-width: 0;
-  width: 9px;
-  height: 9px;
-  padding: 0;
+  top: 2px;
+  right: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 0.62rem;
+  line-height: 18px;
+}
+
+@keyframes menu-latido {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu__nuevos { animation: none; }
 }
 
 .menu__velo {

@@ -20,6 +20,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '@/api/endpoints'
 import { fechaCorta, horaCorta } from '@/utils/formato'
 import { hastaQueSeVea } from '@/utils/sondeo'
+import { activar as activarNotificaciones, estadoActual as estadoNotificaciones } from '@/utils/notificaciones'
 import { sonarMensaje } from '@/utils/sonido'
 
 const props = defineProps({
@@ -42,6 +43,24 @@ const error = ref('')
 const filtro = ref('')
 const escribeElOtro = ref(false)
 const lista = ref(null)
+// ¿Ofrecer activar las notificaciones? Solo si el navegador las admite, no están activas y la
+// persona no las bloqueó (en ese caso, pedirlas no haría nada).
+const ofrecerAvisos = ref(false)
+const activandoAvisos = ref(false)
+estadoNotificaciones()
+  .then((estado) => { ofrecerAvisos.value = estado.soporte && !estado.suscrito && estado.permiso !== 'denied' })
+  .catch(() => {})
+async function activarAvisos() {
+  activandoAvisos.value = true
+  try {
+    await activarNotificaciones()
+    ofrecerAvisos.value = false
+  } catch (fallo) {
+    error.value = fallo.message
+  } finally {
+    activandoAvisos.value = false
+  }
+}
 const entrada = ref(null)
 
 const empresaElegida = computed(() => {
@@ -398,6 +417,10 @@ onBeforeUnmount(() => {
             <small v-else>Te respondemos por aquí. Solo tu empresa y CercoApp ven este chat.</small>
           </div>
         </div>
+        <button v-if="ofrecerAvisos" type="button" class="soporte__activar-avisos" :disabled="activandoAvisos" @click="activarAvisos">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
+          {{ activandoAvisos ? 'Activando…' : 'Avisarme de respuestas' }}
+        </button>
       </header>
 
       <div v-if="esPlataforma && !elegida" class="soporte__nada">
@@ -524,6 +547,8 @@ onBeforeUnmount(() => {
 .soporte__quien small { overflow: hidden; color: var(--texto-tenue); font-size: var(--t-xs); text-overflow: ellipsis; white-space: nowrap; }
 .soporte__quien a { color: var(--acento); }
 .soporte__escribe-texto { color: var(--ok) !important; font-weight: 600; }
+.soporte__activar-avisos { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; padding: 6px 12px; border: 1px solid var(--acento-suave); border-radius: var(--r-redondo); background: var(--acento-tenue); color: var(--acento-fuerte); font-size: var(--t-xs); font-weight: 650; cursor: pointer; }
+.soporte__activar-avisos:hover:not(:disabled) { background: var(--acento-suave); }
 .soporte__volver { display: none; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--texto); cursor: pointer; }
 .soporte__volver:hover { background: var(--superficie-2); }
 .soporte__nada { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--texto-tenue); font-size: var(--t-sm); text-align: center; }

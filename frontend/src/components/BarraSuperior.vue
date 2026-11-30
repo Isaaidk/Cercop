@@ -54,6 +54,8 @@ const props = defineProps({
   area: { type: String, default: '' },
   /** Si el menú lateral está a la vista: cajón abierto en móvil, columna desplegada en escritorio. */
   menuAbierto: { type: Boolean, default: true },
+  /** Mensajes de soporte sin leer: con el menú cerrado (móvil) se ven sobre el botón ☰. */
+  mensajes: { type: Number, default: 0 },
   /** Días que le quedan. `null` oculta el reloj: el superadministrador no tiene plazo. */
   diasRestantes: { type: Number, default: null },
   /** Texto del vencimiento, para el detalle al pasar el mouse. */
@@ -110,6 +112,9 @@ const iniciales = computed(() => {
       @click="emit('alternar-menu')"
     >
       <IconoPanel nombre="menu" :tamano="20" />
+      <span v-if="mensajes && !menuAbierto" class="barra__nuevos numeros" :aria-label="`${mensajes} mensajes sin leer`">
+        {{ mensajes > 99 ? '99+' : mensajes }}
+      </span>
     </button>
 
     <div class="marca">
@@ -458,7 +463,25 @@ html[data-tema='oscuro'] .marca__icono {
 }
 
 /* El botón del menú lateral: en móvil abre el cajón y en escritorio pliega la columna. */
+.barra__nuevos {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e5384a;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--superficie);
+}
+
 .barra__boton-menu {
+  position: relative;
   display: grid;
   place-items: center;
   width: 36px;

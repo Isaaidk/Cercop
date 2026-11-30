@@ -62,6 +62,8 @@ import { sesion } from '@/stores/sesion'
 import { FAMILIAS } from '@/utils/familias'
 import { fechaCorta, haceCuanto } from '@/utils/formato'
 import { pestanaDelAsistente } from '@/utils/asistente'
+import { estadoActual as estadoNotificaciones } from '@/utils/notificaciones'
+import { sonarMensaje } from '@/utils/sonido'
 
 const props = defineProps({
   tema: { type: String, default: 'claro' },
@@ -694,13 +696,61 @@ watch(
 
 // Mensajes de soporte sin leer, para la insignia del menú: respuestas de CercoApp para la empresa,
 // mensajes de las empresas para el superadministrador. Una pregunta por minuto y por pestaña visible.
-const MS_REVISION_MENSAJES = 30_000
+const MS_REVISION_MENSAJES = 20_000
 const mensajesNuevos = ref({})
 let revisorMensajes = null
-async function contarMensajesNuevos() {
+const pestanaChat = computed(() => (sesion.esDePlataforma.value ? 'mensajes' : 'soporte'))
+const totalMensajes = computed(() => mensajesNuevos.value[pestanaChat.value] || 0)
+let mensajesConocidos = null
+let empujeActivo = false
+const avisoChat = ref(null)
+let relojAvisoChat = null
+
+/**
+ * Cuando sube el número de mensajes sin leer, se avisa como en WhatsApp:
+ * - con el chat abierto y a la vista, nada (el chat ya suena y lo muestra);
+ * - con el panel a la vista en otra pantalla, una tarjeta abajo a la derecha y el sonido;
+ * - con la pestaña oculta y este navegador sin notificaciones push (que ya avisan solas), una
+ *   notificación del sistema si la persona dio permiso.
+ */
+function avisarMensajeNuevo(cuantos, { titulo = '', cuerpo = '' } = {}) {
+  const enElChat = pestana.value === pestanaChat.value && !document.hidden
+  if (enElChat) return
+  const tituloFinal = titulo || (sesion.esDePlataforma.value ? 'Mensaje nuevo de una empresa' : 'CercoApp te respondió')
+  const cuerpoFinal = cuerpo || `Tienes ${cuantos} ${cuantos === 1 ? 'mensaje sin leer' : 'mensajes sin leer'}.`
+  if (document.hidden) {
+    if (!empujeActivo && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        const nota = new Notification(tituloFinal, { body: cuerpoFinal, icon: '/logo-cercoapp.png', tag: 'cercoapp-chat' })
+        nota.onclick = () => {
+          window.focus()
+          abrirPestana(pestanaChat.value)
+          nota.close()
+        }
+      } catch {
+        /* algunos móviles solo permiten notificaciones desde el service worker */
+      }
+    }
+    return
+  }
+  sonarMensaje()
+  avisoChat.value = { titulo: tituloFinal, cuerpo: cuerpoFinal }
+  clearTimeout(relojAvisoChat)
+  relojAvisoChat = setTimeout(() => { avisoChat.value = null }, 8000)
+}
+
+function abrirAvisoChat() {
+  avisoChat.value = null
+  abrirPestana(pestanaChat.value)
+}
+
+async function contarMensajesNuevos(detalle = null) {
   try {
     const { sin_leer: cuantos } = await api.soporteSinLeer()
-    mensajesNuevos.value = { [sesion.esDePlataforma.value ? 'mensajes' : 'soporte']: cuantos || 0 }
+    const total = cuantos || 0
+    if (mensajesConocidos !== null && total > mensajesConocidos) avisarMensajeNuevo(total, detalle || {})
+    mensajesConocidos = total
+    mensajesNuevos.value = { [pestanaChat.value]: total }
   } catch {
     /* la insignia es un extra: si falla, el menú sigue igual */
   }
@@ -717,7 +767,7 @@ function abrirDesdeEnlace(enlace) {
 // se pulsa su notificación con el panel ya abierto (para ir al chat).
 function alMensajeDelSw(evento) {
   const datos = evento.data || {}
-  if (datos.tipo === 'cercoapp-chat') contarMensajesNuevos()
+  if (datos.tipo === 'cercoapp-chat') contarMensajesNuevos({ titulo: datos.titulo, cuerpo: datos.cuerpo })
   if (datos.tipo === 'cercoapp-abrir') abrirDesdeEnlace(datos.url)
 }
 
@@ -759,6 +809,9 @@ onMounted(async () => {
   document.addEventListener('visibilitychange', alVolverALaPestana)
 
   contarMensajesNuevos()
+  estadoNotificaciones()
+    .then((estado) => { empujeActivo = Boolean(estado?.suscrito) })
+    .catch(() => {})
   revisorMensajes = setInterval(() => {
     if (!document.hidden) contarMensajesNuevos()
   }, MS_REVISION_MENSAJES)
@@ -813,6 +866,7 @@ const ultimaActualizacion = computed(() =>
       :alcance="presencia.alcance.value"
       :en-vivo="presencia.enVivo.value"
       :panel-abierto="panelCuentaAbierto"
+      :mensajes="totalMensajes"
       :titulo="pantallaActual.etiqueta"
       :area="areaActiva"
       :menu-abierto="esMovil ? menuAbierto : !menuPlegado"
@@ -846,6 +900,21 @@ const ultimaActualizacion = computed(() =>
       />
 
       <div class="panel__area">
+        <Teleport to="body">
+          <Transition name="aviso-chat">
+            <button v-if="avisoChat" type="button" class="aviso-chat" role="status" @click="abrirAvisoChat">
+              <span class="aviso-chat__icono" aria-hidden="true">
+                <IconoPanel :nombre="pestanaChat" :tamano="20" />
+                <span class="aviso-chat__numero numeros">{{ totalMensajes > 99 ? '99+' : totalMensajes }}</span>
+              </span>
+              <span class="aviso-chat__texto">
+                <strong>{{ avisoChat.titulo }}</strong>
+                <small>{{ avisoChat.cuerpo }}</small>
+              </span>
+              <span class="aviso-chat__abrir">Abrir</span>
+            </button>
+          </Transition>
+        </Teleport>
         <p v-if="exito" class="panel__exito aparece" role="status">
           {{ exito }}
           <button type="button" class="boton boton--fantasma boton--pequeno" aria-label="Ocultar" @click="exito = ''">
@@ -1656,4 +1725,33 @@ const ultimaActualizacion = computed(() =>
     font-size: var(--t-lg);
   }
 }
+
+/* Aviso de mensaje nuevo del chat de soporte (con el panel en otra pantalla). */
+.aviso-chat {
+  position: fixed;
+  top: calc(var(--altura-cabecera, 60px) + 12px);
+  right: 16px;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  width: min(380px, calc(100vw - 32px));
+  padding: var(--e-3) var(--e-4);
+  border: 1px solid var(--borde);
+  border-left: 4px solid #e5384a;
+  border-radius: var(--r-3);
+  background: var(--superficie);
+  color: var(--texto);
+  box-shadow: var(--sombra-3);
+  text-align: left;
+  cursor: pointer;
+}
+.aviso-chat__icono { position: relative; display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--acento-suave); color: var(--acento-fuerte); }
+.aviso-chat__numero { position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #e5384a; color: #fff; font-size: 0.62rem; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--superficie); }
+.aviso-chat__texto { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.aviso-chat__texto strong { font-size: var(--t-sm); }
+.aviso-chat__texto small { overflow: hidden; color: var(--texto-suave); font-size: var(--t-xs); text-overflow: ellipsis; white-space: nowrap; }
+.aviso-chat__abrir { flex: none; color: var(--acento); font-size: var(--t-xs); font-weight: 700; }
+.aviso-chat-enter-active, .aviso-chat-leave-active { transition: opacity 220ms ease, transform 220ms ease; }
+.aviso-chat-enter-from, .aviso-chat-leave-to { opacity: 0; transform: translateY(-10px); }
 </style>
