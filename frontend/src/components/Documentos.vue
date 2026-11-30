@@ -24,6 +24,7 @@ import { decimal } from '@/utils/formato'
 import { esImagen, textoDeArchivo } from '@/utils/ocr'
 import { presupuestoValido, usoDelPresupuesto } from '@/utils/presupuesto'
 import { textoLegible } from '@/utils/textoTdr'
+import { tdrActivo } from '@/stores/tdrActivo'
 import { tituloLibre, tituloRepetido } from '@/utils/titulos'
 
 const { armarProformaPdf, nombreDeDescarga } = generadorPdf
@@ -158,14 +159,6 @@ function nombreDeAnexo(delServidor, anexo, contenido) {
   return extension ? `${visible}.${extension}` : visible
 }
 
-const EJEMPLOS = [
-  '¿Qué solicita este TDR?',
-  '¿Cuál es el plazo de entrega?',
-  '¿Qué requisitos pide el TDR?',
-  '¿Cuál es la forma de pago?',
-  '¿Qué requisitos me faltan?',
-  '¿Qué oportunidades nuevas tengo?',
-]
 
 const props = defineProps({
   codigoInicial: { type: String, default: '' },
@@ -194,14 +187,21 @@ const enlacesPortal = ref([])
 const aviso = ref('')
 const ocupado = ref(false)
 const lectura = ref(null)
+// La bolita del asistente (en todo el panel) responde sobre el TDR leído aquí.
+watch(lectura, (valor) => {
+  tdrActivo.lecturaId = valor?.lectura_id || null
+  tdrActivo.codigo = valor?.codigo || ''
+})
+onBeforeUnmount(() => {
+  tdrActivo.lecturaId = null
+  tdrActivo.codigo = ''
+})
 const resumen = ref(null)
 const codigo = ref('')
 const requisitos = ref([])
 const ofertas = ref([])
 const documento = ref(null)
 const contraste = ref(null)
-const conversacion = ref([])
-const pregunta = ref('')
 const archivo = ref(null)
 const trayendo = ref(false)
 const tituloEmpresa = ref('')
@@ -209,49 +209,6 @@ const creditos = ref(null)
 const generando = ref('')
 const borrador = ref(null)
 const verCompras = ref(false)
-const pensando = ref(false)
-// El asistente del TDR vive en una bolita flotante (abajo a la izquierda) y se abre como panel.
-const asistenteAbierto = ref(false)
-const entradaAsistente = ref(null)
-function alternarAsistente() {
-  asistenteAbierto.value = !asistenteAbierto.value
-  pista.value = ''
-  if (asistenteAbierto.value) nextTick(() => entradaAsistente.value?.focus())
-}
-
-// Mini mensajes junto a la bolita: cada cierto tiempo recuerda en qué puede ayudar. Se callan si el
-// asistente está abierto, si ya se conversó o si el usuario los cierra.
-const PISTAS_CON_TDR = [
-  '¿Dudas con el plazo de entrega? Pregúntame.',
-  'Te resumo los requisitos del TDR en segundos.',
-  '¿Qué entregables pide la entidad? Te los digo.',
-  'Pregúntame por la forma de pago.',
-]
-const PISTAS_SIN_TDR = ['Trae el TDR y te ayudo a leerlo.', '¿Tienes dudas? Pregúntame lo que necesites.']
-const pista = ref('')
-const pistasCalladas = ref(false)
-let turnoPista = 0
-let relojPista = null
-let primeraPista = null
-function mostrarPista() {
-  if (asistenteAbierto.value || pistasCalladas.value || conversacion.value.length) return
-  const lista = lectura.value ? PISTAS_CON_TDR : PISTAS_SIN_TDR
-  const texto = lista[turnoPista++ % lista.length]
-  pista.value = texto
-  setTimeout(() => { if (pista.value === texto) pista.value = '' }, 6000)
-}
-function callarPistas() {
-  pista.value = ''
-  pistasCalladas.value = true
-}
-onMounted(() => {
-  primeraPista = setTimeout(mostrarPista, 4000)
-  relojPista = setInterval(mostrarPista, 25000)
-})
-onBeforeUnmount(() => {
-  clearTimeout(primeraPista)
-  clearInterval(relojPista)
-})
 
 // Modelo de IA para redactar la proforma: «estandar» (barato) o «avanzado» (razona más, cuesta
 // más créditos). La elección se recuerda en este navegador.
@@ -1666,21 +1623,6 @@ function contrastar() {
 }
 
 /** Los fallos se cuentan dentro del chat: arriba de la página no los ve quien está preguntando. */
-async function preguntar(texto) {
-  const consulta = (texto ?? pregunta.value).trim()
-  if (!consulta || pensando.value) return
-  conversacion.value.push({ quien: 'usuario', texto: consulta })
-  pregunta.value = ''
-  pensando.value = true
-  try {
-    const respuesta = await api.preguntar(consulta, lectura.value?.lectura_id || null)
-    conversacion.value.push({ quien: 'asistente', ...respuesta })
-  } catch (fallo) {
-    conversacion.value.push({ quien: 'asistente', texto: fallo.message, fallo: true })
-  } finally {
-    pensando.value = false
-  }
-}
 
 // Revocar la URL en el mismo instante del clic cancelaba la descarga en algunos navegadores: el
 // ayudante común (`guardarEnDisco`) espera a que termine de escribirse.
@@ -1796,9 +1738,6 @@ function usarOferta(fila) {
   tipo.value = 'ficha'
 }
 
-function fechaLegible(iso) {
-  return iso ? new Date(iso).toLocaleString('es-EC') : ''
-}
 
 watch(
   () => props.marca,
@@ -3008,74 +2947,6 @@ watch(paso, async (nuevo) => {
       </footer>
     </section>
 
-    <Teleport to="body">
-    <div class="docs__flotante">
-    <Transition name="pista">
-      <div v-if="pista && !asistenteAbierto" class="docs__pista" role="status">
-        <button type="button" class="docs__pista-texto" @click="alternarAsistente">{{ pista }}</button>
-        <button type="button" class="docs__pista-cerrar" aria-label="No mostrar más sugerencias" @click="callarPistas">×</button>
-      </div>
-    </Transition>
-    <button
-      type="button"
-      :class="['docs__bolita', { 'docs__bolita--abierta': asistenteAbierto }]"
-      :aria-expanded="asistenteAbierto"
-      aria-controls="asistente-tdr"
-      :title="asistenteAbierto ? 'Cerrar el asistente' : 'Asistente del TDR'"
-      @click="alternarAsistente"
-    >
-      <svg v-if="!asistenteAbierto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>
-      <svg v-else viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      <span class="sr-solo">{{ asistenteAbierto ? 'Cerrar el asistente' : 'Abrir el asistente del TDR' }}</span>
-      <span v-if="!asistenteAbierto && conversacion.length" class="docs__bolita-punto" aria-hidden="true"></span>
-    </button>
-
-    <section
-      v-show="asistenteAbierto"
-      id="asistente-tdr"
-      class="docs__ayuda"
-      role="dialog"
-      aria-label="Asistente del TDR"
-      @keydown.esc="asistenteAbierto = false"
-    >
-      <header class="docs__ayuda-cabecera">
-        <strong>Asistente del TDR</strong>
-        <small>Plazos, requisitos, entregables o forma de pago.</small>
-      </header>
-      <div class="docs__ejemplos">
-        <button v-for="ejemplo in EJEMPLOS" :key="ejemplo" type="button" class="docs__chip" :disabled="pensando" @click="preguntar(ejemplo)">
-          {{ ejemplo }}
-        </button>
-      </div>
-      <div class="docs__chat" aria-live="polite">
-        <p v-if="!conversacion.length" class="docs__vacio">
-          {{ lectura ? 'El TDR ya está leído: pregúntame lo que quieras de él.' : 'Trae el TDR en el paso 1 y pregúntame por él.' }}
-        </p>
-        <div
-          v-for="(mensaje, n) in conversacion"
-          :key="n"
-          :class="['docs__burbuja', `docs__burbuja--${mensaje.quien}`, { 'docs__burbuja--fallo': mensaje.fallo }]"
-        >
-          <p class="docs__texto">{{ mensaje.texto || mensaje.respuesta }}</p>
-          <ul v-if="mensaje.datos?.length">
-            <li v-for="(dato, posicion) in mensaje.datos" :key="posicion">
-              {{ typeof dato === 'string' ? dato : dato.texto || dato.necesita || JSON.stringify(dato) }}
-            </li>
-          </ul>
-          <small v-if="mensaje.aviso">{{ mensaje.aviso }}</small>
-          <small v-for="fuente in mensaje.fuentes || []" :key="fuente.consultado_en">
-            Fuente: {{ fuente.origen }} · {{ fechaLegible(fuente.consultado_en) }}
-          </small>
-        </div>
-        <div v-if="pensando" class="docs__burbuja docs__burbuja--asistente docs__burbuja--pensando">Pensando…</div>
-      </div>
-      <form class="docs__preguntar" @submit.prevent="preguntar()">
-        <input ref="entradaAsistente" v-model="pregunta" placeholder="Escribe tu pregunta…" aria-label="Pregunta" maxlength="500" />
-        <button class="boton boton--secundario" type="submit" :disabled="pensando || pregunta.trim().length < 2">Preguntar</button>
-      </form>
-    </section>
-    </div>
-    </Teleport>
   </div>
 </template>
 
@@ -3136,25 +3007,6 @@ watch(paso, async (nuevo) => {
 .docs__verificacion--falta h4 { color: var(--aviso); }
 .docs__verificacion--lista h4 { color: var(--ok); }
 .docs__verificacion-avisos { color: var(--texto-suave); }
-.docs__flotante { position: fixed; right: 20px; bottom: 20px; z-index: 900; display: flex; flex-direction: column; align-items: flex-end; gap: var(--e-3); pointer-events: none; }
-.docs__flotante > * { pointer-events: auto; }
-.docs__bolita { position: relative; order: 3; display: grid; place-items: center; width: 58px; height: 58px; border: 0; border-radius: 50%; background: var(--ia-degradado); color: var(--ia-sobre); box-shadow: 0 10px 28px -8px color-mix(in srgb, var(--ia) 70%, transparent), var(--sombra-3); cursor: pointer; transition: transform var(--rapido) var(--curva); animation: bolita-entra 500ms var(--curva) both; }
-.docs__bolita::after { content: ""; position: absolute; inset: 0; border-radius: 50%; animation: bolita-late 2.8s ease-out 1s infinite; pointer-events: none; }
-.docs__bolita--abierta::after { animation: none; }
-.docs__bolita:hover { transform: translateY(-2px) scale(1.05); }
-.docs__bolita:focus-visible { outline: 3px solid var(--ia-borde); outline-offset: 3px; }
-.docs__bolita-punto { position: absolute; top: 4px; right: 4px; width: 12px; height: 12px; border: 2px solid var(--superficie); border-radius: 50%; background: var(--ok); }
-.docs__pista { order: 2; display: flex; align-items: flex-start; gap: 4px; max-width: min(280px, calc(100vw - 100px)); padding: 10px 8px 10px 14px; border: 1px solid var(--ia-borde); border-radius: 16px 16px 4px 16px; background: var(--superficie); color: var(--texto); box-shadow: var(--sombra-3); font-size: var(--t-sm); line-height: 1.4; }
-.docs__pista-texto { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.docs__pista-cerrar { flex: none; width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: var(--texto-tenue); font-size: 16px; line-height: 1; cursor: pointer; }
-.docs__pista-cerrar:hover { background: var(--superficie-2); color: var(--texto); }
-.pista-enter-active, .pista-leave-active { transition: opacity 240ms var(--curva), transform 240ms var(--curva); }
-.pista-enter-from, .pista-leave-to { opacity: 0; transform: translateY(8px) scale(0.96); }
-@keyframes bolita-entra { from { opacity: 0; transform: translateY(16px) scale(0.6); } to { opacity: 1; transform: none; } }
-@keyframes bolita-late { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ia) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 16px transparent; } }
-@media (prefers-reduced-motion: reduce) { .docs__bolita, .docs__bolita::after, .docs__ayuda { animation: none; } }
-.docs__ayuda { order: 1; display: flex; flex-direction: column; gap: var(--e-3); width: min(400px, calc(100vw - 32px)); max-height: min(600px, calc(100vh - 120px)); padding: var(--e-4); border: 1px solid var(--ia-borde); border-radius: var(--r-3); background: var(--superficie); box-shadow: var(--sombra-3); animation: aparecer var(--rapido) var(--curva) both; transform-origin: bottom right; }
-@media (max-width: 640px) { .docs__flotante { right: 16px; bottom: 16px; } }
 /* Modelo de IA para redactar: dos tarjetas, la elegida en el color de la IA. */
 .docs__modelos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--e-2); align-items: stretch; }
 .docs__modelos-titulo { grid-column: 1 / -1; color: var(--texto-suave); font-size: var(--t-xs); font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -3165,21 +3017,6 @@ watch(paso, async (nuevo) => {
 .docs__modelo-cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--e-2); }
 .docs__modelo-costo { padding: 1px 8px; border-radius: var(--r-redondo); background: var(--superficie-2); color: var(--texto-suave); font-size: var(--t-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
 .docs__modelo--activo .docs__modelo-costo { background: var(--ia); color: var(--ia-sobre); }
-.docs__ayuda-cabecera { display: flex; flex-direction: column; gap: 2px; padding-bottom: var(--e-2); border-bottom: 1px solid var(--borde); }
-.docs__ayuda-cabecera strong { color: var(--ia-fuerte); font-size: var(--t-md); }
-.docs__ayuda-cabecera small { color: var(--texto-tenue); font-size: var(--t-xs); }
-.docs__ayuda .docs__chat { flex: 1 1 auto; min-height: 120px; max-height: none; }
-.sr-solo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.docs__ejemplos { display: flex; flex-wrap: wrap; gap: var(--e-2); }
-.docs__chip { padding: 0.35rem 0.8rem; border: 1px solid var(--borde-fuerte); border-radius: var(--r-redondo); background: var(--superficie); color: var(--texto-suave); font-size: var(--t-xs); cursor: pointer; }
-.docs__chat { display: flex; flex-direction: column; gap: var(--e-3); max-height: 320px; overflow-y: auto; }
-.docs__burbuja { max-width: 85%; padding: var(--e-3) var(--e-4); border-radius: var(--r-3); font-size: var(--t-sm); line-height: 1.5; }
-.docs__burbuja ul { margin-top: var(--e-2); padding-left: 1.1rem; }
-.docs__burbuja small { display: block; margin-top: var(--e-2); color: var(--texto-tenue); font-size: 0.7rem; }
-.docs__burbuja--usuario { align-self: flex-end; background: var(--acento-suave); color: var(--texto); }
-.docs__burbuja--asistente { align-self: flex-start; border: 1px solid var(--borde); background: var(--superficie); }
-.docs__preguntar { display: flex; gap: var(--e-2); }
-.docs__preguntar input { flex: 1; }
 .docs__panel .formulario { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; }
 /* Casillas y radios quedan fuera: a todo el ancho dejaban sin espacio al texto de su etiqueta. */
 .docs__panel textarea, .docs__panel input:not([type='file'], [type='checkbox'], [type='radio']) { width: 100%; }
@@ -3237,9 +3074,6 @@ watch(paso, async (nuevo) => {
 .docs__espec .docs__num { margin-top: 1.6rem; }
 .docs__espec .boton { margin-top: 1.4rem; }
 
-.docs__burbuja--fallo { border-color: var(--error); background: var(--error-suave); color: var(--error); }
-.docs__burbuja--pensando { color: var(--texto-tenue); font-style: italic; }
-.docs__chat { max-height: 420px; }
 @media (max-width: 800px) {
   .docs__linea, .docs__producto { grid-template-columns: 1fr 1fr; }
   .docs__linea textarea { grid-column: 1 / -1; }
@@ -3431,7 +3265,6 @@ watch(paso, async (nuevo) => {
   .checklist__item { flex-wrap: wrap; }
   .checklist__no-aplica { margin-left: calc(1.1rem + var(--e-3)); }
   .proceso__buscar .boton { width: 100%; }
-  .docs__preguntar { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) {
   .asistente__boton, .checklist__item, .docs__opcion, .docs__barra span { transition: none; }

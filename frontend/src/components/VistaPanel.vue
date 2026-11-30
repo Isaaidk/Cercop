@@ -47,6 +47,7 @@ import MapaEcuador from '@/components/MapaEcuador.vue'
 const OfertasTab = defineAsyncComponent(() => import('@/components/OfertasTab.vue'))
 const PanelEmpresas = defineAsyncComponent(() => import('@/components/PanelEmpresas.vue'))
 const ChatSoporte = defineAsyncComponent(() => import('@/components/ChatSoporte.vue'))
+const AsistenteFlotante = defineAsyncComponent(() => import('@/components/AsistenteFlotante.vue'))
 const ComprasIa = defineAsyncComponent(() => import('@/components/ComprasIa.vue'))
 import Paginacion from '@/components/Paginacion.vue'
 import PanelFiltros from '@/components/PanelFiltros.vue'
@@ -900,6 +901,10 @@ const ultimaActualizacion = computed(() =>
       />
 
       <div class="panel__area">
+        <!-- La bolita del asistente, en todas las pantallas. Se esconde en las que ya son un chat. -->
+        <Teleport to="body">
+          <AsistenteFlotante :oculto="['asistente', 'soporte', 'mensajes'].includes(pestana)" />
+        </Teleport>
         <Teleport to="body">
           <Transition name="aviso-chat">
             <button v-if="avisoChat" type="button" class="aviso-chat" role="status" @click="abrirAvisoChat">
