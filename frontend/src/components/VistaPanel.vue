@@ -694,7 +694,7 @@ watch(
 
 // Mensajes de soporte sin leer, para la insignia del menú: respuestas de CercoApp para la empresa,
 // mensajes de las empresas para el superadministrador. Una pregunta por minuto y por pestaña visible.
-const MS_REVISION_MENSAJES = 60_000
+const MS_REVISION_MENSAJES = 30_000
 const mensajesNuevos = ref({})
 let revisorMensajes = null
 async function contarMensajesNuevos() {
@@ -705,6 +705,28 @@ async function contarMensajesNuevos() {
     /* la insignia es un extra: si falla, el menú sigue igual */
   }
 }
+
+function abrirDesdeEnlace(enlace) {
+  const id = String(enlace || '').replace(/^.*#/, '')
+  if (!['soporte', 'mensajes'].includes(id)) return
+  if (PESTANAS.value.some((opcion) => opcion.id === id)) abrirPestana(id)
+  if (window.location.hash) history.replaceState(null, '', window.location.pathname + window.location.search)
+}
+
+// El service worker avisa cuando llega un mensaje de chat (para la insignia al instante) y cuando
+// se pulsa su notificación con el panel ya abierto (para ir al chat).
+function alMensajeDelSw(evento) {
+  const datos = evento.data || {}
+  if (datos.tipo === 'cercoapp-chat') contarMensajesNuevos()
+  if (datos.tipo === 'cercoapp-abrir') abrirDesdeEnlace(datos.url)
+}
+
+// El número de mensajes sin leer también va en el título de la pestaña, como en WhatsApp Web.
+const TITULO_BASE = typeof document !== 'undefined' ? document.title.replace(/^\(\d+\+?\)\s*/, '') : ''
+watch(mensajesNuevos, (cuentas) => {
+  const total = Object.values(cuentas).reduce((suma, valor) => suma + (valor || 0), 0)
+  document.title = total ? `(${total > 99 ? '99+' : total}) ${TITULO_BASE}` : TITULO_BASE
+})
 
 onMounted(async () => {
   // La familia de la pestaña con la que se abre. Tiene que fijarse **aquí** y no solo al pulsar la
@@ -740,6 +762,10 @@ onMounted(async () => {
   revisorMensajes = setInterval(() => {
     if (!document.hidden) contarMensajesNuevos()
   }, MS_REVISION_MENSAJES)
+
+  // Enlace directo desde una notificación del chat: «/#soporte» o «/#mensajes».
+  abrirDesdeEnlace(window.location.hash)
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', alMensajeDelSw)
 })
 
 onBeforeUnmount(() => {
@@ -747,6 +773,7 @@ onBeforeUnmount(() => {
   clearInterval(revisorNovedades)
   clearInterval(revisorVistas)
   clearInterval(revisorMensajes)
+  if ('serviceWorker' in navigator) navigator.serviceWorker.removeEventListener('message', alMensajeDelSw)
   document.removeEventListener('visibilitychange', alVolverALaPestana)
   // Aquí se avisaba al servidor del cierre de la ventana, y ese aviso revocaba la sesión. Se quitó
   // por dos motivos: al recargar la página no salta, pero **cualquier desmontaje del panel sí** —y

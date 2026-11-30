@@ -87,10 +87,10 @@ class RepositorioSoporte:
             )
         return dict(fila)
 
-    async def marcar_leidos(self, *, negocio_id: UUID, lector_es_plataforma: bool) -> None:
-        """Marca como leído lo que escribió **el otro lado** de la conversación."""
+    async def marcar_leidos(self, *, negocio_id: UUID, lector_es_plataforma: bool) -> int:
+        """Marca como leído lo que escribió **el otro lado**. Devuelve cuántos cambió."""
         async with contexto_negocio(self._motor, negocio_id) as conexion:
-            await conexion.execute(
+            resultado = await conexion.execute(
                 text(
                     """
                     UPDATE mensaje_soporte SET leido_en = now()
@@ -100,6 +100,46 @@ class RepositorioSoporte:
                 ),
                 {"negocio_id": negocio_id, "del_otro": not lector_es_plataforma},
             )
+        return int(resultado.rowcount or 0)
+
+    async def nombre_empresa(self, *, negocio_id: UUID) -> str | None:
+        async with contexto_negocio(self._motor, negocio_id) as conexion:
+            valor = await conexion.scalar(
+                text(
+                    "SELECT coalesce(nullif(btrim(razon_social), ''), nombre) "
+                    "FROM negocio WHERE id = :negocio_id"
+                ),
+                {"negocio_id": negocio_id},
+            )
+        return str(valor) if valor else None
+
+    async def suscripciones_de_empresa(self, *, negocio_id: UUID) -> list[dict[str, Any]]:
+        """Los navegadores con notificaciones de las personas de esa empresa."""
+        async with contexto_negocio(self._motor, negocio_id) as conexion:
+            filas = (
+                (
+                    await conexion.execute(
+                        text(
+                            "SELECT endpoint, p256dh, auth FROM suscripcion_push "
+                            "WHERE negocio_id = :negocio_id"
+                        ),
+                        {"negocio_id": negocio_id},
+                    )
+                )
+                .mappings()
+                .all()
+            )
+        return [dict(fila) for fila in filas]
+
+    async def suscripciones_de_plataforma(self) -> list[dict[str, Any]]:
+        """Los navegadores con notificaciones de los superadministradores (función de 0051)."""
+        async with sin_contexto(self._motor) as conexion:
+            filas = (
+                (await conexion.execute(text("SELECT * FROM suscripciones_push_de_plataforma()")))
+                .mappings()
+                .all()
+            )
+        return [dict(fila) for fila in filas]
 
     async def sin_leer_de_empresa(self, *, negocio_id: UUID) -> int:
         """Respuestas del superadministrador que la empresa aún no ha visto."""

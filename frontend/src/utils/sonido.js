@@ -74,3 +74,33 @@ export async function sonarAviso({ forzar = false } = {}) {
     // Sin audio (permiso del navegador, pestaña en segundo plano): el aviso se ve igual.
   }
 }
+
+/**
+ * Sonido corto de mensaje de chat (dos notas suaves, tipo «pop»), distinto de la marimba de las
+ * oportunidades para reconocerlo sin mirar. Respeta la misma preferencia de sonido.
+ */
+export async function sonarMensaje() {
+  if (!sonidoActivo()) return
+  const Contexto = globalThis.AudioContext || globalThis.webkitAudioContext
+  if (!Contexto) return
+  try {
+    contexto = contexto || new Contexto()
+    if (contexto.state === 'suspended') await contexto.resume()
+    const ahora = contexto.currentTime + 0.02
+    for (const [frecuencia, inicio] of [[880, 0], [1320, 0.09]]) {
+      const onda = contexto.createOscillator()
+      const volumen = contexto.createGain()
+      onda.type = 'sine'
+      onda.frequency.value = frecuencia
+      volumen.gain.setValueAtTime(0.0001, ahora + inicio)
+      volumen.gain.exponentialRampToValueAtTime(0.25, ahora + inicio + 0.015)
+      volumen.gain.exponentialRampToValueAtTime(0.0001, ahora + inicio + 0.16)
+      onda.connect(volumen)
+      volumen.connect(contexto.destination)
+      onda.start(ahora + inicio)
+      onda.stop(ahora + inicio + 0.18)
+    }
+  } catch {
+    // Sin audio: el mensaje se ve igual.
+  }
+}

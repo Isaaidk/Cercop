@@ -335,6 +335,15 @@ export const api = {
   // Soporte: cada empresa conversa solo con el superadministrador. Las rutas `/empresas` solo
   // responden al superadministrador; el servidor saca la empresa de la sesión, no de aquí.
   soporteSinLeer: () => http.get('/v1/soporte/sin-leer'),
+  // Espera larga: vuelve en cuanto hay un mensaje nuevo o la otra parte escribe (máx. ~25 s).
+  soporteEsperar: ({ version = '', escribiendo = false, negocioId = null } = {}) =>
+    http.get('/v1/soporte/esperar', {
+      version,
+      escribiendo,
+      ...(negocioId ? { negocio_id: negocioId } : {}),
+    }),
+  soporteEscribiendo: (negocioId = null) =>
+    http.post('/v1/soporte/escribiendo', negocioId ? { negocio_id: negocioId } : {}),
   soporteMisMensajes: () => http.get('/v1/soporte/mensajes'),
   soporteEscribir: (texto) => http.post('/v1/soporte/mensajes', { texto }),
   soporteBandeja: () => http.get('/v1/soporte/empresas'),

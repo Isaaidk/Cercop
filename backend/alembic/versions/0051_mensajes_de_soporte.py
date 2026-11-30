@@ -9,7 +9,9 @@
 - `bandeja_soporte()` es la lista de conversaciones para el superadministrador: una fila por
   empresa con el último mensaje y cuántos le faltan por leer. Es `SECURITY DEFINER` porque mira a
   todas las empresas a la vez; solo el rol de la aplicación puede ejecutarla, y el endpoint que la
-  usa exige superadministrador. Para leer o responder una conversación concreta no hace falta: se
+  usa exige superadministrador.
+- `suscripciones_push_de_plataforma()`: a quién avisar con una notificación cuando escribe una
+  empresa. Para leer o responder una conversación concreta no hace falta: se
   entra con el contexto de esa empresa.
 """
 
@@ -97,6 +99,23 @@ def upgrade() -> None:
             $cuerpo$
         """
     )
+    # Navegadores con notificaciones de los superadministradores, para avisarles de un mensaje de
+    # una empresa. Sus suscripciones son de la empresa de la plataforma, no de la que escribe, así
+    # que hace falta saltar RLS; solo devuelve lo necesario para enviar el aviso.
+    op.execute(
+        """
+        CREATE OR REPLACE FUNCTION suscripciones_push_de_plataforma()
+            RETURNS TABLE (endpoint text, p256dh text, auth text)
+            LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
+            AS $cuerpo$
+                SELECT s.endpoint, s.p256dh, s.auth
+                FROM suscripcion_push s
+                JOIN usuario u ON u.id = s.usuario_id
+                WHERE u.rol = 'super_admin' AND u.estado = 'activo'
+            $cuerpo$
+        """
+    )
+    op.execute("REVOKE EXECUTE ON FUNCTION suscripciones_push_de_plataforma() FROM PUBLIC")
     op.execute("REVOKE EXECUTE ON FUNCTION bandeja_soporte() FROM PUBLIC")
     op.execute(
         """
@@ -104,6 +123,8 @@ def upgrade() -> None:
         BEGIN
             IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'contratacion_app') THEN
                 GRANT EXECUTE ON FUNCTION bandeja_soporte() TO contratacion_app;
+                GRANT EXECUTE ON FUNCTION suscripciones_push_de_plataforma()
+                    TO contratacion_app;
                 GRANT SELECT, INSERT, UPDATE, DELETE ON mensaje_soporte TO contratacion_app;
             END IF;
         END
@@ -113,5 +134,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("DROP FUNCTION IF EXISTS suscripciones_push_de_plataforma()")
     op.execute("DROP FUNCTION IF EXISTS bandeja_soporte()")
     op.execute("DROP TABLE IF EXISTS mensaje_soporte")

@@ -24,6 +24,7 @@ class RepoFalso:
 
     async def marcar_leidos(self, **datos):
         self.leidos.append(datos)
+        return 1
 
     async def sin_leer_de_empresa(self, *, negocio_id):
         return 0
@@ -80,3 +81,110 @@ def test_mensaje_vacio_o_largo():
         soporte.limpiar_texto("   ")
     with pytest.raises(DatoInvalido):
         soporte.limpiar_texto("x" * (soporte.LARGO_MAXIMO + 1))
+
+
+class CacheFalsa:
+    habilitada = True
+
+    def __init__(self):
+        self.datos = {}
+
+    async def obtener(self, clave):
+        return self.datos.get(clave)
+
+    async def guardar(self, clave, valor, ttl_seg):
+        self.datos[clave] = valor
+
+    async def eliminar(self, clave):
+        self.datos.pop(clave, None)
+
+    async def incrementar(self, clave):
+        self.datos[clave] = str(int(self.datos.get(clave) or 0) + 1)
+        return int(self.datos[clave])
+
+
+def test_la_espera_vuelve_en_cuanto_llega_un_mensaje():
+    repo, cache = RepoFalso(), CacheFalsa()
+    empresa = Actor(uuid4(), uuid4(), "consultor")
+
+    async def escenario():
+        inicial = await soporte.esperar_cambios(
+            empresa, cache=cache, version="x", escribiendo=False, espera_seg=1
+        )
+        espera = asyncio.create_task(
+            soporte.esperar_cambios(
+                empresa, cache=cache, version=inicial["version"], escribiendo=False, espera_seg=10
+            )
+        )
+        await asyncio.sleep(0.1)
+        jefe = Actor(uuid4(), uuid4(), "super_admin")
+        await soporte.responder_a_empresa(
+            jefe, repositorio=repo, negocio_id=empresa.negocio_id, texto="Hola", cache=cache
+        )
+        return await asyncio.wait_for(espera, 3)
+
+    resultado = _correr(escenario())
+    assert resultado["cambio"] is True
+
+
+def test_escribiendo_se_ve_del_otro_lado():
+    cache = CacheFalsa()
+    empresa = Actor(uuid4(), uuid4(), "consultor")
+    jefe = Actor(uuid4(), uuid4(), "super_admin")
+    _correr(soporte.marcar_escribiendo(empresa, cache=cache))
+    visto = _correr(
+        soporte.esperar_cambios(
+            jefe,
+            cache=cache,
+            version="",
+            escribiendo=False,
+            negocio_id=empresa.negocio_id,
+            espera_seg=1,
+        )
+    )
+    assert visto["escribiendo"] is True
+    # La propia empresa no se ve a sí misma escribiendo.
+    propio = _correr(
+        soporte.esperar_cambios(empresa, cache=cache, version="", escribiendo=False, espera_seg=1)
+    )
+    assert propio["escribiendo"] is False
+
+
+def test_push_va_a_la_plataforma_cuando_escribe_la_empresa():
+    class Repo(RepoFalso):
+        async def suscripciones_de_plataforma(self):
+            return [{"endpoint": "https://a"}]
+
+        async def suscripciones_de_empresa(self, *, negocio_id):
+            raise AssertionError("no debe avisar a la empresa de su propio mensaje")
+
+        async def nombre_empresa(self, *, negocio_id):
+            return "Ferretería Uno"
+
+    class Enviador:
+        activo = True
+
+        def __init__(self):
+            self.cargas = []
+
+        async def enviar(self, suscripcion, carga):
+            self.cargas.append(carga)
+
+            class R:
+                ok = True
+
+            return R()
+
+    enviador = Enviador()
+    enviadas = _correr(
+        soporte.avisar_por_push(
+            repositorio=Repo(),
+            enviador=enviador,
+            negocio_id=uuid4(),
+            de_plataforma=False,
+            texto="Necesito ayuda",
+        )
+    )
+    assert enviadas == 1
+    assert enviador.cargas[0]["titulo"] == "Mensaje de Ferretería Uno"
+    assert enviador.cargas[0]["url"] == "/#mensajes"

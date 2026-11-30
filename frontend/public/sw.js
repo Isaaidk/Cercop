@@ -30,6 +30,15 @@ self.addEventListener('push', (evento) => {
   evento.waitUntil(
     (async () => {
       const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      if (datos.tipo === 'chat') {
+        // Mensaje del chat de soporte: el panel abierto actualiza su insignia al momento. Si la
+        // persona ya está mirando el panel, no hace falta la notificación del sistema: el chat
+        // suena y lo muestra solo.
+        for (const ventana of ventanas) ventana.postMessage({ tipo: 'cercoapp-chat', titulo, cuerpo: opciones.body })
+        if (ventanas.some((ventana) => ventana.visibilityState === 'visible' && ventana.focused)) return
+        await self.registration.showNotification(titulo, opciones)
+        return
+      }
       for (const ventana of ventanas) {
         ventana.postMessage({ tipo: 'cercoapp-aviso', titulo, cuerpo: opciones.body })
       }
@@ -46,6 +55,8 @@ self.addEventListener('notificationclick', (evento) => {
       const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       for (const ventana of ventanas) {
         if (ventana.url.startsWith(self.location.origin) && 'focus' in ventana) {
+          // Con el panel abierto, se le pide que vaya a la pantalla del aviso (p. ej. el chat).
+          ventana.postMessage({ tipo: 'cercoapp-abrir', url: evento.notification.data?.url || '/' })
           return ventana.focus()
         }
       }
