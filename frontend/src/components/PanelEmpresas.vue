@@ -31,6 +31,22 @@ import { fechaCorta, horaCorta } from '@/utils/formato'
 import { contrasenaAceptable, obtenerRequisitos } from '@/utils/politica'
 
 const empresas = ref([])
+
+/**
+ * Enlaces para llamar o escribir por WhatsApp a la empresa. Solo esta pantalla —la del
+ * superadministrador— recibe el teléfono: el servidor lo entrega únicamente a ese rol.
+ * Números de Ecuador: «09…» o «0X…» pasan a «+593…» quitando el 0 inicial.
+ */
+function enlacesTelefono(telefono) {
+  const digitos = String(telefono || '').replace(/[^\d+]/g, '')
+  if (!digitos) return null
+  let internacional = digitos.replace(/^\+/, '')
+  if (/^0\d{8,9}$/.test(internacional)) internacional = `593${internacional.slice(1)}`
+  return {
+    llamar: `tel:+${internacional}`,
+    whatsapp: /^5939\d{8}$/.test(internacional) ? `https://wa.me/${internacional}` : '',
+  }
+}
 const catalogo = ref({ vistas: [], plazos: [] })
 const cargando = ref(true)
 const error = ref('')
@@ -408,8 +424,22 @@ async function eliminarUsuario(usuario) {
               <span class="numeros">{{ empresa.limite_usuarios }}</span> cuentas ·
               desde {{ fechaCorta(empresa.creado_en) }}
             </p>
-            <p v-if="empresa.email_contacto" class="plataforma__detalle">
-              {{ empresa.email_contacto }}
+            <p class="plataforma__contacto">
+              <span v-if="empresa.telefono" class="plataforma__telefono">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+                <a :href="enlacesTelefono(empresa.telefono)?.llamar" class="numeros" title="Llamar">{{ empresa.telefono }}</a>
+                <a
+                  v-if="enlacesTelefono(empresa.telefono)?.whatsapp"
+                  :href="enlacesTelefono(empresa.telefono).whatsapp"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="plataforma__whatsapp"
+                >WhatsApp</a>
+              </span>
+              <span v-else class="plataforma__sin-telefono">Sin teléfono registrado</span>
+              <a v-if="empresa.email_contacto" :href="`mailto:${empresa.email_contacto}`" class="plataforma__correo">
+                {{ empresa.email_contacto }}
+              </a>
             </p>
           </div>
 
@@ -695,6 +725,66 @@ async function eliminarUsuario(usuario) {
 }
 
 .plataforma__pista,
+.plataforma__contacto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 4px;
+  font-size: var(--t-sm);
+}
+
+.plataforma__telefono {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--borde);
+  border-radius: var(--r-redondo);
+  background: var(--superficie-2);
+  color: var(--texto-suave);
+}
+
+.plataforma__telefono > a:first-of-type {
+  color: var(--texto);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.plataforma__telefono > a:first-of-type:hover {
+  color: var(--acento);
+  text-decoration: underline;
+}
+
+.plataforma__whatsapp {
+  padding: 1px 8px;
+  border-radius: var(--r-redondo);
+  background: var(--ok-suave);
+  color: var(--ok);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.plataforma__whatsapp:hover {
+  filter: brightness(0.95);
+}
+
+.plataforma__sin-telefono {
+  color: var(--texto-tenue);
+  font-style: italic;
+}
+
+.plataforma__correo {
+  color: var(--texto-tenue);
+  text-decoration: none;
+}
+
+.plataforma__correo:hover {
+  color: var(--acento);
+  text-decoration: underline;
+}
+
 .plataforma__detalle,
 .plataforma__nota {
   font-size: var(--t-sm);
