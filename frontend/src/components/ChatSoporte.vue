@@ -185,34 +185,40 @@ async function enviar(reintento = null) {
     de_plataforma: esPlataforma.value,
     creado_en: new Date().toISOString(),
   }
-  temporal.estado = 'enviando'
+  // Los pendientes se buscan siempre por `id`: Vue guarda en la lista una versión reactiva del
+  // objeto, así que compararlo con el original (`!==`) nunca coincide y el temporal se quedaba
+  // duplicado junto al mensaje ya guardado.
+  const idTemporal = temporal.id
+  const actualizar = (cambios) => {
+    pendientes.value = pendientes.value.map((mensaje) =>
+      mensaje.id === idTemporal ? { ...mensaje, ...cambios } : mensaje,
+    )
+  }
   if (!reintento) {
-    pendientes.value = [...pendientes.value, temporal]
+    pendientes.value = [...pendientes.value, { ...temporal, estado: 'enviando' }]
     texto.value = ''
     ajustarAltura()
   } else {
-    pendientes.value = [...pendientes.value]
+    actualizar({ estado: 'enviando', motivo: '' })
   }
   bajarAlFinal()
   try {
     const guardado = esPlataforma.value
       ? await api.soporteResponder(destino, limpio)
       : await api.soporteEscribir(limpio)
-    pendientes.value = pendientes.value.filter((mensaje) => mensaje !== temporal)
+    pendientes.value = pendientes.value.filter((mensaje) => mensaje.id !== idTemporal)
     if (!mensajes.value.some((mensaje) => mensaje.id === guardado.id)) {
       mensajes.value = [...mensajes.value, guardado]
     }
     error.value = ''
     if (esPlataforma.value) cargarBandeja()
   } catch (fallo) {
-    temporal.estado = 'fallo'
-    temporal.motivo = fallo.message
-    pendientes.value = [...pendientes.value]
+    actualizar({ estado: 'fallo', motivo: fallo.message })
   }
 }
 
 function descartar(mensaje) {
-  pendientes.value = pendientes.value.filter((pendiente) => pendiente !== mensaje)
+  pendientes.value = pendientes.value.filter((pendiente) => pendiente.id !== mensaje.id)
 }
 
 // --- «Escribiendo…» -------------------------------------------------------------------------------
