@@ -14,9 +14,9 @@ from typing import Any
 from uuid import UUID
 
 from contratacion.aplicacion.actor import Actor
+from contratacion.aplicacion.puertos.soporte import RepositorioSoporte
 from contratacion.dominio.errores import DatoInvalido, SinPermiso
 from contratacion.dominio.roles import es_de_plataforma
-from contratacion.infraestructura.adaptadores.salida.bd.soporte import RepositorioSoporte
 
 LARGO_MAXIMO = 4000
 

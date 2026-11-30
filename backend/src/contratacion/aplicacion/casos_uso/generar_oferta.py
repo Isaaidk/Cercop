@@ -98,9 +98,7 @@ async def generar_oferta(
             uso=uso,
         )
     except EstadoInvalido:
-        await creditos.devolver(
-            actor.negocio_id, costo, "Devolución: la IA no respondió"
-        )
+        await creditos.devolver(actor.negocio_id, costo, "Devolución: la IA no respondió")
         raise
     limpio = limpiar_respuesta(
         respuesta, base, modelo=modelo.modelo_de(uso), texto_tdr=texto_de_lineas(secciones)
