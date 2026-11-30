@@ -316,6 +316,19 @@ def puerta_de_entrada() -> PuertaDeEntradaBd:
 
 PuertaDep = Annotated[PuertaDeEntradaBd, Depends(puerta_de_entrada)]
 
+# La única puerta que una empresa suspendida (o con el plazo vencido) sigue teniendo abierta: el
+# chat de soporte, para que pueda escribir al superadministrador y pedir que se le reactive. Se
+# decide aquí, en un solo sitio, con una lista cerrada de prefijos: el resto del aplicativo sigue
+# respondiendo `empresa_suspendida`. Las rutas de soporte no leen datos de contratación: solo la
+# conversación de la propia empresa (las de la bandeja exigen además superadministrador).
+PREFIJOS_ABIERTOS_A_SUSPENDIDAS = ("/v1/soporte/",)
+
+
+def _abierta_a_suspendidas(peticion: Request) -> bool:
+    ruta = str(peticion.scope.get("path", ""))
+    return any(ruta.startswith(prefijo) for prefijo in PREFIJOS_ABIERTOS_A_SUSPENDIDAS)
+
+
 # Dónde deja `obtener_actor` lo que leyó, para que `consentimiento_del_actor` no vuelva a preguntar.
 # Vive en `request.state`, que es de **esta** petición: no se comparte con ninguna otra.
 _ESTADO_DE_ENTRADA = "estado_de_entrada"
@@ -382,7 +395,9 @@ async def obtener_actor(
         # que mira `consentimiento_del_actor` justo después: antes eran tres conexiones y doce
         # viajes a la base en cada petición, ahora una y cuatro. Ver `bd/entrada.py`.
         estado = await puerta.leer(negocio_id=claims.negocio_id, usuario_id=claims.usuario_id)
-        if estado.negocio is None or not estado.negocio.activo:
+        if estado.negocio is None:
+            raise EmpresaSuspendida()
+        if not estado.negocio.activo and not _abierta_a_suspendidas(peticion):
             raise EmpresaSuspendida()
         setattr(peticion.state, _ESTADO_DE_ENTRADA, estado)
 

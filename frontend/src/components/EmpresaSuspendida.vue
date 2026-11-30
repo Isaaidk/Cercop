@@ -10,10 +10,16 @@
  * correo del administrador de la plataforma, y tenerlo en dos sitios sería la forma más segura de
  * que un día digan cosas distintas. Si el mensaje trae una dirección, se convierte en un enlace para
  * que reclamar sea un clic y no copiar y pegar.
+ *
+ * Lo único que sigue abierto es el **chat de soporte** con CercoApp: el servidor deja pasar solo sus
+ * rutas (`/v1/soporte/`), para que la empresa pueda escribir y pedir que se le reactive sin quedarse
+ * sin ninguna forma de contacto.
  */
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 
 import { sesion } from '@/stores/sesion'
+
+const ChatSoporte = defineAsyncComponent(() => import('@/components/ChatSoporte.vue'))
 
 const CORREO = /[\w.+-]+@[\w-]+\.[\w.-]+/
 
@@ -49,10 +55,15 @@ const partes = computed(() => {
       </a>
 
       <p class="suspendida__nota">
-        Mientras la suspensión esté activa no se puede consultar ni ver nada del aplicativo. Tus datos
-        y los de tu empresa siguen guardados: cuando se levante la suspensión, todo vuelve a estar
-        donde estaba.
+        Mientras la suspensión esté activa no se puede consultar ni ver nada del aplicativo, salvo el
+        chat de soporte de abajo. Tus datos y los de tu empresa siguen guardados: cuando se levante la
+        suspensión, todo vuelve a estar donde estaba.
       </p>
+
+      <section class="suspendida__chat" aria-label="Chat con CercoApp">
+        <h2>Escríbenos por aquí</h2>
+        <ChatSoporte modo="empresa" :activa="true" />
+      </section>
 
       <button type="button" class="boton boton--secundario" @click="sesion.salir()">
         Cerrar sesión
@@ -85,7 +96,7 @@ const partes = computed(() => {
   flex-direction: column;
   align-items: center;
   gap: var(--e-4);
-  width: min(560px, 100%);
+  width: min(760px, 100%);
   padding: var(--e-7);
   border: 1px solid var(--borde);
   border-radius: var(--r-3);
@@ -121,5 +132,26 @@ const partes = computed(() => {
   font-size: var(--t-sm);
   line-height: 1.6;
   color: var(--texto-tenue);
+}
+.suspendida__chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  width: 100%;
+  text-align: left;
+}
+
+.suspendida__chat h2 {
+  font-size: var(--t-md);
+  font-weight: 700;
+}
+
+.suspendida__chat :deep(.soporte) {
+  height: min(520px, 70vh);
+  min-height: 380px;
+}
+
+@media (max-width: 640px) {
+  .suspendida__caja { padding: var(--e-5) var(--e-4); }
 }
 </style>

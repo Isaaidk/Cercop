@@ -188,3 +188,19 @@ def test_push_va_a_la_plataforma_cuando_escribe_la_empresa():
     assert enviadas == 1
     assert enviador.cargas[0]["titulo"] == "Mensaje de Ferretería Uno"
     assert enviador.cargas[0]["url"] == "/#mensajes"
+
+
+def test_una_empresa_suspendida_solo_conserva_el_chat_de_soporte():
+    from types import SimpleNamespace
+
+    from contratacion.infraestructura.adaptadores.entrada.http.dependencias import (
+        _abierta_a_suspendidas,
+    )
+
+    def peticion(ruta):
+        return SimpleNamespace(scope={"path": ruta})
+
+    assert _abierta_a_suspendidas(peticion("/v1/soporte/mensajes"))
+    assert _abierta_a_suspendidas(peticion("/v1/soporte/esperar"))
+    for cerrada in ("/v1/registros", "/v1/documentos/generar", "/v1/soporte", "/v1/perfil"):
+        assert not _abierta_a_suspendidas(peticion(cerrada)), cerrada
