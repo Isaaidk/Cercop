@@ -112,3 +112,28 @@ def totales_iva(cifras: Mapping[str, Any]) -> list[tuple[str, float]]:
         (f"IVA {rotulo}%", impuesto),
         ("TOTAL", total),
     ]
+
+
+# Bloques que la persona agrega bajo el objeto: un título y un recuadro de texto cada uno (por
+# ejemplo «Términos de Referencia conforme el requerimiento - Detalle»). Se guardan en
+# `extras.secciones_objeto` como `[{"titulo": ..., "texto": ...}]`.
+MAXIMO_SECCIONES_OBJETO = 10
+LARGO_TITULO_SECCION = 200
+LARGO_TEXTO_SECCION = 6000
+
+
+def secciones_del_objeto(documento: dict[str, Any]) -> list[tuple[str, str]]:
+    """Los bloques bajo el objeto, limpios y en orden. Los vacíos no salen."""
+    extras = documento.get("extras") or {}
+    crudas = extras.get("secciones_objeto") if isinstance(extras, dict) else None
+    if not isinstance(crudas, list):
+        return []
+    secciones: list[tuple[str, str]] = []
+    for seccion in crudas[:MAXIMO_SECCIONES_OBJETO]:
+        if not isinstance(seccion, dict):
+            continue
+        titulo = " ".join(str(seccion.get("titulo") or "").split())[:LARGO_TITULO_SECCION]
+        texto = str(seccion.get("texto") or "").strip()[:LARGO_TEXTO_SECCION]
+        if titulo or texto:
+            secciones.append((titulo, texto))
+    return secciones

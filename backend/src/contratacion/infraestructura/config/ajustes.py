@@ -187,6 +187,12 @@ class Ajustes(BaseSettings):
     smtp_usuario: str = ""
     smtp_clave: str = ""
     smtp_desde: str = ""
+    # Correo por API HTTP de Brevo (brevo.com). Railway solo deja salir SMTP en el plan Pro, así que
+    # en producción el correo (códigos para recuperar la contraseña) sale por aquí. El remitente
+    # (`CORREO_REMITENTE`) es la dirección verificada en Brevo desde la que se envía.
+    brevo_clave: str = ""
+    correo_remitente: str = ""
+    correo_remitente_nombre: str = "CercoApp"
 
     # Notificaciones web (Web Push). Par de claves VAPID: la pública la lee el panel para
     # suscribirse; la privada solo la usa el worker para firmar. Vacías: no hay notificaciones y

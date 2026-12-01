@@ -23,6 +23,7 @@ from contratacion.dominio.paginas_finales import (
     FORMATO_INFIMA,
     formato_de,
     paginas_activas,
+    secciones_del_objeto,
     texto_compromiso,
     totales_iva,
 )
@@ -615,6 +616,12 @@ def _datos_del_proceso(pdf: _Documento, documento: dict[str, Any], extras: dict[
     _dato_linea(pdf, "Código del proceso:", extras.get("codigo"))
     _dato_linea(pdf, "Objeto de contratación:", documento.get("objeto"))
     _dato_linea(pdf, "Fecha de emisión:", extras.get("fecha"))
+    for titulo, texto in secciones_del_objeto(documento):
+        _titulo_seccion(pdf, titulo.upper() or "DETALLE")
+        if texto:
+            pdf.set_font("Helvetica", "", 9)
+            pdf.set_text_color(*_TINTA)
+            _parrafo(pdf, texto, alto=4.6)
 
 
 def titulo_sin_objeto(titulo: str, objeto: str) -> str:
@@ -1234,6 +1241,11 @@ def _armar_infima(documento: dict[str, Any]) -> tuple[bytes, list[Caja]]:
     _etiquetado(pdf, "Dirección:", direccion)
     _etiquetado(pdf, "Correo electrónico:", empresa.get("email"))
     pdf.ln(5)
+    for titulo_seccion, texto in secciones_del_objeto(documento):
+        _subtitulo_sobrio(pdf, titulo_seccion or "Detalle")
+        if texto:
+            _parrafo_sobrio(pdf, texto)
+        pdf.ln(2)
 
     lineas = documento.get("lineas") or []
     cifras = documento.get("cifras") or {}

@@ -102,6 +102,8 @@ class Fila(BaseModel):
     perfil: str | None = None
     titulo: str | None = None
     anios: int | None = None
+    # Solo del personal técnico: los meses que se suman a los años («1 año y 2 meses»).
+    meses: int | None = None
     cantidad: int | None = None
     estado: str | None = None
     texto: str | None = None

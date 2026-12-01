@@ -295,6 +295,8 @@ const extras = reactive({
   personal: '',
   equipo: '',
   cumplimiento: [],
+  // Bloques que la persona agrega bajo el objeto: un título y un recuadro cada uno.
+  secciones_objeto: [],
 })
 const ficha = reactive({
   nombre: '',
@@ -1123,6 +1125,7 @@ function empezarDesdeCodigo(codigoNuevo) {
   borrador.value = null
   extras.carta = ''
   extras.cumplimiento = []
+  extras.secciones_objeto = []
   paso.value = 'proceso'
   // Otro proceso, otra entidad: el RUC, la dirección y las condiciones del anterior ya no valen.
   extras.entidad = { ruc: '', direccion: '', telefono: '', correo: '', web: '' }
@@ -1426,6 +1429,9 @@ function extrasParaGuardar() {
     personal: lista(extras.personal),
     equipo: lista(extras.equipo),
     cumplimiento: extras.cumplimiento.filter((fila) => String(fila.requisito || '').trim()),
+    secciones_objeto: extras.secciones_objeto
+      .map((seccion) => ({ titulo: String(seccion.titulo || '').trim(), texto: String(seccion.texto || '').trim() }))
+      .filter((seccion) => seccion.titulo || seccion.texto),
     origen: borrador.value?.origen || 'manual',
     // Viaja con la proforma: el servidor la mide contra él y no la guarda si lo supera.
     presupuesto: presupuesto.value || undefined,
@@ -1457,6 +1463,14 @@ function agregarLinea() {
 
 function quitarLinea(indiceLinea) {
   if (proforma.lineas.length > 1) proforma.lineas.splice(indiceLinea, 1)
+}
+
+function agregarSeccionObjeto() {
+  extras.secciones_objeto.push({ titulo: '', texto: '' })
+}
+
+function quitarSeccionObjeto(indice) {
+  extras.secciones_objeto.splice(indice, 1)
 }
 
 function agregarCumple() {
@@ -2455,6 +2469,19 @@ watch(paso, async (nuevo) => {
             <textarea id="campo-objeto" v-model="proforma.objeto" rows="2" placeholder="Ej. Mantenimiento de impresoras" :aria-invalid="invalido('campo-objeto')" :aria-describedby="descrito('campo-objeto')" />
             <small v-if="problemaDe('campo-objeto')" id="msg-campo-objeto" class="docs__msg-campo" :class="`docs__msg-campo--${problemaDe('campo-objeto').nivel}`">{{ problemaDe('campo-objeto').mensaje }}</small>
           </label>
+          <div v-if="tipo === 'proforma'" class="formulario__campo--ancho docs__secciones-objeto">
+            <div v-for="(seccion, i) in extras.secciones_objeto" :key="i" class="docs__seccion-objeto">
+              <div class="docs__seccion-cabeza">
+                <input v-model="seccion.titulo" :aria-label="`Título del bloque ${i + 1}`" maxlength="200" placeholder="Título del bloque. Ej.: Términos de Referencia conforme el requerimiento - Detalle" />
+                <button type="button" class="boton boton--fantasma boton--icono" :aria-label="`Quitar el bloque ${i + 1}`" @click="quitarSeccionObjeto(i)">✕</button>
+              </div>
+              <textarea v-model="seccion.texto" rows="3" maxlength="6000" :aria-label="`Contenido del bloque ${i + 1}`" placeholder="Lo que quieres que salga en este recuadro de la proforma" />
+            </div>
+            <button v-if="extras.secciones_objeto.length < 10" type="button" class="boton boton--secundario boton--pequeno docs__agregar-seccion" @click="agregarSeccionObjeto">
+              + Agregar bloque bajo el objeto
+            </button>
+            <small v-if="!extras.secciones_objeto.length" class="docs__nota-seccion">Un título con su recuadro de texto, que sale en la proforma justo debajo del objeto.</small>
+          </div>
           <label v-if="tipo !== 'ficha'" class="formulario__campo">
             <span>
               Contacto <small>(opcional)</small>
@@ -2497,23 +2524,23 @@ watch(paso, async (nuevo) => {
         </div>
         <div class="docs__tabla-lineas">
           <div class="docs__linea docs__linea--soce docs__linea--cabecera" aria-hidden="true">
-            <span>No.</span><span>CPC</span><span>Descripción del producto</span><span>Unidad</span><span>Cantidad</span><span>Valor unitario ofertado</span><span>Valor total</span><span />
+            <span>Ítem</span><span>CPC</span><span>Producto</span><span>Descripción de servicios requeridos</span><span>Cantidad</span><span>Unidad de medida</span><span>Valor unitario</span><span>Valor Total</span><span />
           </div>
           <div v-for="(linea, n) in proforma.lineas" :key="n" class="docs__linea docs__linea--soce">
             <span class="docs__num">{{ n + 1 }}</span>
             <span class="docs__cpc">
               <input v-model="linea.cpc" placeholder="CPC" maxlength="20" aria-label="CPC" />
-              <small v-if="linea.cpc_nombre" :title="linea.cpc_nombre">{{ linea.cpc_nombre }}</small>
             </span>
+            <textarea v-model="linea.cpc_nombre" class="docs__producto-celda" rows="2" maxlength="200" placeholder="Producto (nombre del CPC)" aria-label="Producto" />
             <span class="docs__celda docs__celda--descripcion">
               <textarea :id="`linea-${n}-descripcion`" v-model="linea.descripcion" rows="2" placeholder="Producto o servicio que ofreces" aria-label="Descripción" :class="{ 'docs__entrada--error': invalido(`linea-${n}-descripcion`) }" :aria-invalid="invalido(`linea-${n}-descripcion`)" :aria-describedby="descrito(`linea-${n}-descripcion`)" />
               <small v-if="problemaDe(`linea-${n}-descripcion`)" :id="`msg-linea-${n}-descripcion`" class="docs__msg-campo" :class="`docs__msg-campo--${problemaDe(`linea-${n}-descripcion`).nivel}`">{{ problemaDe(`linea-${n}-descripcion`).mensaje }}</small>
             </span>
-            <input v-model="linea.unidad" placeholder="Unidad" aria-label="Unidad" maxlength="30" />
             <span class="docs__celda">
               <input :id="`linea-${n}-cantidad`" v-model.number="linea.cantidad" type="number" min="0.01" step="0.01" aria-label="Cantidad" :class="{ 'docs__entrada--error': invalido(`linea-${n}-cantidad`), 'docs__entrada--aviso': problemaDe(`linea-${n}-cantidad`)?.nivel === 'aviso' }" :aria-invalid="invalido(`linea-${n}-cantidad`)" :aria-describedby="descrito(`linea-${n}-cantidad`)" />
               <small v-if="problemaDe(`linea-${n}-cantidad`)" :id="`msg-linea-${n}-cantidad`" class="docs__msg-campo" :class="`docs__msg-campo--${problemaDe(`linea-${n}-cantidad`).nivel}`">{{ problemaDe(`linea-${n}-cantidad`).mensaje }}</small>
             </span>
+            <input v-model="linea.unidad" placeholder="Unidad" aria-label="Unidad de medida" maxlength="30" />
             <input
               :id="`linea-${n}-precio`"
               v-model="linea.precio_unitario"
@@ -2528,12 +2555,12 @@ watch(paso, async (nuevo) => {
             <span class="docs__subtotal">
               {{ linea.precio_unitario === '' ? '—' : decimal(Number(linea.precio_unitario) * Number(linea.cantidad || 0)) }}
             </span>
-            <button type="button" class="boton boton--fantasma boton--icono" :disabled="proforma.lineas.length === 1" aria-label="Quitar línea" @click="quitarLinea(n)">✕</button>
+            <button type="button" class="boton boton--fantasma boton--icono" :disabled="proforma.lineas.length === 1" aria-label="Quitar fila" @click="quitarLinea(n)">✕</button>
             <small v-if="problemaDe(`linea-${n}-precio`)" :id="`msg-linea-${n}-precio`" class="docs__msg-campo docs__msg-linea" :class="`docs__msg-campo--${problemaDe(`linea-${n}-precio`).nivel}`">{{ problemaDe(`linea-${n}-precio`).mensaje }}</small>
           </div>
         </div>
         <div class="docs__pie">
-          <button type="button" class="boton boton--secundario boton--pequeno" @click="agregarLinea">+ Añadir línea</button>
+          <button type="button" class="boton boton--secundario boton--pequeno" @click="agregarLinea">+ Nueva fila</button>
           <dl class="docs__totales">
             <div><dt>Subtotal</dt><dd>{{ decimal(totalesPrevios.subtotal) }}</dd></div>
             <div v-if="Number(proforma.impuesto_porcentaje) > 0">
@@ -3265,7 +3292,15 @@ watch(paso, async (nuevo) => {
 
 /* --- Costos que pide la entidad: una fila por ítem, como la proforma del SOCE ------------------- */
 .docs__tabla-lineas { display: flex; flex-direction: column; gap: var(--e-2); overflow-x: auto; padding-bottom: var(--e-2); }
-.docs__linea--soce { grid-template-columns: 2.2rem 9.5rem minmax(260px, 1fr) 5.5rem 5.5rem 8.5rem 7rem 2.25rem; min-width: 56rem; align-items: start; }
+.docs__linea--soce { grid-template-columns: 2.2rem 7.5rem minmax(140px, 0.7fr) minmax(220px, 1fr) 5rem 5.5rem 7.5rem 6.5rem 2.25rem; min-width: 64rem; align-items: start; }
+.docs__producto-celda { min-height: 2.4rem; resize: vertical; }
+.docs__secciones-objeto { display: flex; flex-direction: column; gap: var(--e-2); }
+.docs__seccion-objeto { display: flex; flex-direction: column; gap: var(--e-1); padding: var(--e-2); border: 1px solid var(--borde); border-radius: var(--r-2); background: var(--superficie-2); }
+.docs__seccion-cabeza { display: flex; gap: var(--e-2); align-items: center; }
+.docs__seccion-cabeza input { flex: 1; font-weight: 600; }
+.docs__seccion-objeto textarea { resize: vertical; }
+.docs__agregar-seccion { align-self: flex-start; }
+.docs__nota-seccion { color: var(--texto-tenue); font-size: var(--t-xs); }
 .docs__num { padding-top: 0.55rem; color: var(--texto-tenue); font-size: var(--t-sm); font-variant-numeric: tabular-nums; text-align: center; }
 .docs__cpc { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .docs__cpc small { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--texto-suave); font-size: var(--t-xs); line-height: 1.3; overflow-wrap: anywhere; }
@@ -3361,7 +3396,7 @@ watch(paso, async (nuevo) => {
   .asistente__pie .boton { flex: 1 1 auto; justify-content: center; }
   .asistente__pie--fijo { margin: 0 calc(var(--e-4) * -1) calc(var(--e-4) * -1); padding: var(--e-3) var(--e-4); }
   .docs__linea--soce { grid-template-columns: 2.2rem minmax(0, 1fr) minmax(0, 1fr); min-width: 0; padding: var(--e-3); border: 1px solid var(--borde); border-radius: var(--r-2); }
-  .docs__linea--soce textarea, .docs__linea--soce .docs__cpc, .docs__linea--soce .docs__celda--descripcion { grid-column: 2 / -1; }
+  .docs__linea--soce textarea, .docs__linea--soce .docs__cpc, .docs__linea--soce .docs__celda--descripcion, .docs__linea--soce .docs__producto-celda { grid-column: 2 / -1; }
   .docs__linea--soce .docs__subtotal { text-align: left; }
   .docs__linea--cabecera { display: none; }
   .docs__producto { grid-template-columns: 1fr 1fr; }

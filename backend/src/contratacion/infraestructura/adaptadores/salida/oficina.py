@@ -12,6 +12,7 @@ from contratacion.dominio.paginas_finales import (
     FORMATO_INFIMA,
     formato_de,
     paginas_activas,
+    secciones_del_objeto,
     texto_compromiso,
     totales_iva,
 )
@@ -162,6 +163,9 @@ def parrafos_de(documento: dict[str, Any]) -> list[str]:
     lineas += _dato("Correo de la entidad", entidad.get("correo"))
     lineas += _dato("Sitio web de la entidad", entidad.get("web"))
     lineas += _dato("Objeto", documento.get("objeto"))
+    for titulo, texto in secciones_del_objeto(documento):
+        lineas += ["", titulo.upper() or "DETALLE"]
+        lineas += [fila for fila in texto.split("\n")] if texto else []
     lineas += _dato("Contacto", documento.get("contacto"))
     if extras.get("carta"):
         lineas += ["", str(extras["carta"])]
@@ -456,6 +460,10 @@ def docx_infima(documento: dict[str, Any]) -> bytes:
         _etiqueta("Correo electrónico:", empresa.get("email")),
         _p(_run(" ")),
     ]
+    for titulo_seccion, texto in secciones_del_objeto(documento):
+        cuerpo.append(_subtitulo_word(titulo_seccion or "Detalle"))
+        cuerpo += [_p(_run(fila)) for fila in texto.split("\n")] if texto else []
+        cuerpo.append(_p(_run(" ")))
     cabeceras = (
         "N°",
         "DESCRIPCIÓN",

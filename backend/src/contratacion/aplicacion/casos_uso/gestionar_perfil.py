@@ -34,6 +34,7 @@ from contratacion.dominio.perfil import (
     exigir_ruc,
 )
 from contratacion.dominio.rup import ESTADOS_RUP, leer_rup
+from contratacion.dominio.tiempo_experiencia import ANIOS_MAXIMOS, MESES_MAXIMOS
 from contratacion.dominio.verificacion import ruc_valido
 
 
@@ -506,6 +507,15 @@ async def quitar_fila(
 
 
 def _validar_fila(coleccion: str, campos: dict[str, Any]) -> None:
+    # Los meses solo existen en el personal (columna `negocio_personal.meses`).
+    if coleccion != "personal":
+        campos.pop("meses", None)
+    if coleccion == "personal":
+        anios, meses = campos.get("anios"), campos.get("meses")
+        if anios is not None and not 0 <= int(anios) <= ANIOS_MAXIMOS:
+            raise DatoInvalido(f"Los años de experiencia van de 0 a {ANIOS_MAXIMOS}.")
+        if meses is not None and not 0 <= int(meses) <= MESES_MAXIMOS:
+            raise DatoInvalido("Los meses van de 0 a 11; 12 meses o más se escriben como años.")
     if coleccion == "dedicaciones":
         campos["tipo_contratacion"] = exigir_opcion(
             campos.get("tipo_contratacion", ""), TIPOS_CONTRATACION, "Tipo de contratación"

@@ -29,6 +29,9 @@ from contratacion.dominio.politicas import POLITICAS_PUBLICAS
 # Ruta y método → (peticiones, segundos).
 _LIMITES: dict[tuple[str, str], tuple[int, int]] = {
     ("POST", "/v1/auth/sesion"): (20, 300),
+    # Recuperar la contraseña: pocos códigos por IP y pocos intentos de canjearlos.
+    ("POST", "/v1/auth/recuperacion"): (5, 900),
+    ("POST", "/v1/auth/recuperacion/confirmacion"): (15, 900),
     # La ruta real del alta es `/v1/registro/empresa`: la clave anterior, `/v1/registro`, no
     # coincidía con ninguna ruta y el registro quedaba sin freno.
     ("POST", "/v1/registro/empresa"): (5, 3600),

@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from contratacion.dominio.perfil import clasificar_objeto, clasificar_procedimiento
+from contratacion.dominio.tiempo_experiencia import tiempo_de_experiencia
 
 
 def proponer(
@@ -180,8 +181,8 @@ def _experiencia(fila: dict[str, Any]) -> str:
 
 
 def _personal(fila: dict[str, Any]) -> str:
-    anios = f"{fila['anios']} años" if fila.get("anios") else ""
-    return _unir(fila.get("perfil"), fila.get("titulo"), anios)
+    tiempo = tiempo_de_experiencia(fila.get("anios"), fila.get("meses"))
+    return _unir(fila.get("perfil"), fila.get("titulo"), tiempo)
 
 
 def _equipo(fila: dict[str, Any]) -> str:

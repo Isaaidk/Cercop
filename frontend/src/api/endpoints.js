@@ -278,6 +278,9 @@ export const api = {
   requisitosDeRegistro: () => http.get('/v1/registro/requisitos'),
 
   registrarEmpresa: (datos) => http.post('/v1/registro/empresa', datos),
+  // Recuperar la contraseña con un código por correo (sin sesión).
+  pedirCodigoRecuperacion: (email) => http.post('/v1/auth/recuperacion', { email }),
+  restablecerContrasena: (datos) => http.post('/v1/auth/recuperacion/confirmacion', datos),
   // Respaldo sin sesión de la consulta al SRI del registro (el navegador la intenta primero).
   consultarRucPublico: (ruc) => http.post('/v1/registro/consulta-ruc', { ruc }),
 

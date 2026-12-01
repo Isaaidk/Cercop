@@ -16,6 +16,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '@/api/endpoints'
 import CampoContrasena from '@/components/CampoContrasena.vue'
 import PiePublico from '@/components/PiePublico.vue'
+import RecuperarContrasena from '@/components/RecuperarContrasena.vue'
 import { sesion } from '@/stores/sesion'
 
 const props = defineProps({
@@ -30,6 +31,16 @@ const contrasena = ref('')
 const mostrarContrasena = ref(false)
 const enfocado = ref('')
 const servicioListo = ref(null)
+// «entrar» o «recuperar»: la recuperación de contraseña ocupa la misma tarjeta.
+const modo = ref('entrar')
+const mensajeRecuperado = ref('')
+
+function alRecuperar({ email: correo, mensaje }) {
+  email.value = correo
+  contrasena.value = ''
+  mensajeRecuperado.value = mensaje
+  modo.value = 'entrar'
+}
 
 const puedeEnviar = computed(
   () => email.value.trim().length > 3 && contrasena.value.length > 0 && !sesion.estado.cargando,
@@ -94,7 +105,11 @@ async function entrar() {
         </ul>
       </section>
 
-      <section class="acceso__tarjeta aparece retardo-1">
+      <section v-if="modo === 'recuperar'" class="acceso__tarjeta aparece">
+        <RecuperarContrasena :correo-inicial="email" @volver="modo = 'entrar'" @listo="alRecuperar" />
+      </section>
+
+      <section v-else class="acceso__tarjeta aparece retardo-1">
         <h2>Entrar</h2>
         <p class="acceso__ayuda">
           Usa el correo y la contraseña de tu cuenta. Si te la creó el administrador de tu empresa,
@@ -106,8 +121,8 @@ async function entrar() {
           aterriza en el acceso con el correo escrito y sin ninguna explicación de qué ha pasado ni
           de qué hacer ahora, que es justo donde se pierde la gente.
         -->
-        <p v-if="props.mensaje" class="acceso__mensaje" role="status">
-          {{ props.mensaje }}
+        <p v-if="mensajeRecuperado || props.mensaje" class="acceso__mensaje" role="status">
+          {{ mensajeRecuperado || props.mensaje }}
         </p>
 
         <form class="acceso__formulario" @submit.prevent="entrar">
@@ -141,6 +156,9 @@ async function entrar() {
           <button type="submit" class="boton boton--principal acceso__enviar" :disabled="!puedeEnviar">
             <span v-if="sesion.estado.cargando" class="girador" aria-hidden="true" />
             {{ sesion.estado.cargando ? 'Entrando…' : 'Entrar' }}
+          </button>
+          <button type="button" class="acceso__olvido" @click="modo = 'recuperar'">
+            ¿Olvidaste tu contraseña?
           </button>
         </form>
 
@@ -398,5 +416,21 @@ html[data-tema='oscuro'] .marca__icono {
     padding: var(--e-5) var(--e-4);
     border-radius: var(--r-3);
   }
+}
+
+.acceso__olvido {
+  align-self: center;
+  padding: var(--e-1);
+  border: 0;
+  background: none;
+  color: var(--acento);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.acceso__olvido:hover {
+  text-decoration: underline;
 }
 </style>

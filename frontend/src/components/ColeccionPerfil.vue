@@ -108,6 +108,7 @@ watch(
           v-model="nuevo[campo.clave]"
           :type="campo.tipo === 'number' ? 'number' : 'text'"
           :min="campo.tipo === 'number' ? 0 : undefined"
+          :max="campo.tipo === 'number' && campo.max != null ? campo.max : undefined"
           :placeholder="campo.pista || ''"
           :required="campo.requerido"
         />

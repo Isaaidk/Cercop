@@ -26,7 +26,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, Header, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, status
 from pydantic import BaseModel, Field
 
 from contratacion.aplicacion.casos_uso.autenticar import (
@@ -35,6 +35,12 @@ from contratacion.aplicacion.casos_uso.autenticar import (
     renovar_sesion,
 )
 from contratacion.aplicacion.casos_uso.gestionar_usuarios import cambiar_mi_contrasena
+from contratacion.aplicacion.casos_uso.recuperar_contrasena import (
+    MENSAJE_ENVIADO,
+    comprobar_servicio,
+    pedir_codigo,
+    restablecer,
+)
 from contratacion.aplicacion.puertos.seguridad import TipoToken
 from contratacion.dominio.errores import SinPermiso
 from contratacion.dominio.serializacion import cuerpo_json
@@ -50,6 +56,10 @@ from contratacion.infraestructura.adaptadores.entrada.http.dependencias import (
     SesionesDep,
 )
 from contratacion.infraestructura.adaptadores.entrada.http.limites import LimitePorUsuario
+from contratacion.infraestructura.adaptadores.salida.cache.cliente import obtener_cache
+from contratacion.infraestructura.adaptadores.salida.correo_transaccional import (
+    CorreoTransaccional,
+)
 from contratacion.infraestructura.adaptadores.salida.seguridad.fabrica import (
     huella_de_descarte,
     obtener_contrasenas,
@@ -257,3 +267,60 @@ async def cambiar_contrasena(
         sesion_actual=actor.sesion_id or cuerpo.sesion_actual,
     )
     return cuerpo_json(resultado.como_diccionario())
+
+
+# --- Recuperar la contraseña por correo ---------------------------------------------------------
+
+
+class PedidoDeCodigo(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+class Restablecimiento(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    codigo: str = Field(min_length=4, max_length=12)
+    contrasena_nueva: str = Field(min_length=1, max_length=200)
+
+
+@router.post(
+    "/recuperacion",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Pedir un código por correo para restablecer la contraseña",
+)
+async def pedir_recuperacion(
+    cuerpo: PedidoDeCodigo, cuentas: CuentasDep, ajustes: AjustesDep, tareas: BackgroundTasks
+) -> dict[str, Any]:
+    """Responde siempre lo mismo, exista o no el correo; el envío va en segundo plano para que el
+    tiempo de respuesta tampoco lo delate."""
+    cache = obtener_cache()
+    correo = CorreoTransaccional(ajustes)
+    comprobar_servicio(cache=cache, correo=correo)
+    tareas.add_task(
+        pedir_codigo,
+        cuerpo.email,
+        cuentas=cuentas,
+        cache=cache,
+        correo=correo,
+        secreto=ajustes.clave_pepper_hmac,
+    )
+    return {"mensaje": MENSAJE_ENVIADO}
+
+
+@router.post("/recuperacion/confirmacion", summary="Restablecer la contraseña con el código")
+async def confirmar_recuperacion(
+    cuerpo: Restablecimiento,
+    cuentas: CuentasDep,
+    sesiones: CierreSesionesDep,
+    contrasenas: ContrasenasDep,
+    ajustes: AjustesDep,
+) -> dict[str, Any]:
+    return await restablecer(
+        cuerpo.email,
+        cuerpo.codigo,
+        cuerpo.contrasena_nueva,
+        cuentas=cuentas,
+        sesiones=sesiones,
+        contrasenas=contrasenas,
+        cache=obtener_cache(),
+        secreto=ajustes.clave_pepper_hmac,
+    )

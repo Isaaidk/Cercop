@@ -17,6 +17,7 @@ from contratacion.dominio.documentos import checklist, numerales_de, sin_referen
 from contratacion.dominio.lineas import lineas_de_fuente, validar_lineas
 from contratacion.dominio.palabras import normalizar
 from contratacion.dominio.requisitos import condiciones_de_tdr, es_requisito_operativo, plazo_breve
+from contratacion.dominio.tiempo_experiencia import tiempo_de_experiencia
 
 _TOPE_SECCION = 1600
 # Groq/Gemini aceptan de sobra este tamaño; más alarga la respuesta sin mejorarla.
@@ -196,7 +197,7 @@ def _personal_texto(perfil: dict[str, Any]) -> list[str]:
             for p in (
                 _texto(fila.get("perfil"), 120),
                 _texto(fila.get("titulo"), 120),
-                f"{fila['anios']} años" if fila.get("anios") else "",
+                tiempo_de_experiencia(fila.get("anios"), fila.get("meses")),
             )
             if p
         )

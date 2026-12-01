@@ -103,6 +103,15 @@ function fechaCorta(valor) {
   return `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}`
 }
 
+/** Los bloques «título + recuadro» que la persona agregó bajo el objeto. Los vacíos no salen. */
+export function seccionesDelObjeto(extras) {
+  const crudas = Array.isArray(extras?.secciones_objeto) ? extras.secciones_objeto : []
+  return crudas
+    .slice(0, 10)
+    .map((s) => ({ titulo: String(s?.titulo || '').replace(/\s+/g, ' ').trim(), texto: String(s?.texto || '').trim() }))
+    .filter((s) => s.titulo || s.texto)
+}
+
 /** El CPC de 9 dígitos se escribe «4733105 12», como en el formulario. */
 function cpcConEspacio(valor) {
   const c = String(valor ?? '').replace(/\s+/g, '')
@@ -559,6 +568,21 @@ class Maquetador {
     const alto = Math.max(6, lineas.length * this.alto(7) + 2)
     this.celda(10, this.y, ANCHO, alto, lineas, { size: 7 })
     this.y += alto
+    // Los bloques que la persona agregó bajo el objeto: título en franja y su recuadro.
+    for (const { titulo, texto } of seccionesDelObjeto(this.extras)) {
+      const cabeza = this.partir(limpio(titulo || 'Detalle'), ANCHO - 4, 8, 'bold')
+      const altoCabeza = Math.max(7, cabeza.length * this.alto(8) + 2.5)
+      this.asegurar(altoCabeza + 8)
+      this.celda(10, this.y, ANCHO, altoCabeza, cabeza, { size: 8, estilo: 'bold', relleno: AZUL_CABECERA })
+      this.y += altoCabeza
+      if (!texto) continue
+      for (const parte of this.partir(texto, ANCHO - 4, 7.5)) {
+        const altoParte = this.alto(7.5) + 1.2
+        this.asegurar(altoParte)
+        this.celda(10, this.y, ANCHO, altoParte, [parte], { size: 7.5, alinear: 'left' })
+        this.y += altoParte
+      }
+    }
   }
 
   cabeceraTerminos() {
@@ -965,6 +989,11 @@ class Maquetador {
     this.infEtiquetado('Dirección:', direccion)
     this.infEtiquetado('Correo electrónico:', e.email)
     this.y += 5
+    for (const { titulo, texto } of seccionesDelObjeto(extras)) {
+      this.infSubtitulo(titulo || 'Detalle')
+      if (texto) this.infParrafo(texto)
+      this.y += 2
+    }
     this.tablaInf()
     this.totalesInf()
     this.condicionesInf()

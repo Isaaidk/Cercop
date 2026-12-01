@@ -380,3 +380,30 @@ async def test_el_razonamiento_no_se_muestra_pero_se_reenvia(monkeypatch: Any) -
     assert await modelo.completar("s", "u") == "Hola"
     turno = await modelo.conversar([{"role": "user", "content": "u"}])
     assert turno["content"] == "Hola" and turno["reasoning_content"] == "pensando…"
+
+
+# --- Bloques que la persona agrega bajo el objeto ---------------------------------------------
+
+_SECCIONES = [
+    {"titulo": "Términos de Referencia conforme el requerimiento - Detalle", "texto": "Calibrar 4"},
+    {"titulo": "", "texto": ""},
+    {"titulo": "Garantía técnica", "texto": "Un año\nen sitio"},
+]
+
+
+@pytest.mark.parametrize("formato", ["infima", "soce"])
+def test_los_bloques_bajo_el_objeto_salen_en_pdf_y_word(formato: str) -> None:
+    documento = _documento()
+    documento["extras"] = {
+        **documento["extras"],
+        "formato_proforma": formato,
+        "secciones_objeto": _SECCIONES,
+    }
+    contenido, _ = armar_proforma(documento)
+    texto_pdf = " ".join(_paginas(contenido)).upper()
+    assert "TÉRMINOS DE REFERENCIA CONFORME" in texto_pdf or "TERMINOS DE REFERENCIA" in texto_pdf
+    assert "GARANT" in texto_pdf and "EN SITIO" in texto_pdf
+
+    with zipfile.ZipFile(io.BytesIO(docx_documento(documento))) as paquete:
+        xml = paquete.read("word/document.xml").decode("utf-8").upper()
+    assert "GARANTÍA TÉCNICA" in xml and "EN SITIO" in xml and "CALIBRAR 4" in xml

@@ -193,6 +193,10 @@ RUTAS_PUBLICAS = {
     ("POST", "/v1/auth/sesion/renovacion"),
     # El cierre acepta el token de renovación en el cuerpo y lo verifica él mismo.
     ("POST", "/v1/auth/sesion/cierre"),
+    # Recuperar la contraseña: sin sesión por definición. Responde igual exista o no el correo, y
+    # el código se comprueba con HMAC, 5 intentos y freno por IP (`proteccion.py`).
+    ("POST", "/v1/auth/recuperacion"),
+    ("POST", "/v1/auth/recuperacion/confirmacion"),
 }
 
 

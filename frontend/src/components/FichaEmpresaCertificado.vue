@@ -174,7 +174,9 @@ const CAMPOS = {
   personal: [
     { clave: 'perfil', etiqueta: 'Cargo o perfil', requerido: true },
     { clave: 'titulo', etiqueta: 'Título' },
-    { clave: 'anios', etiqueta: 'Años de experiencia', tipo: 'number' },
+    // Años, meses o los dos: «3 meses», «1 año», «1 año y 2 meses».
+    { clave: 'anios', etiqueta: 'Años de experiencia', tipo: 'number', max: 70, pista: 'Ej. 1 (o vacío)' },
+    { clave: 'meses', etiqueta: 'Meses', tipo: 'number', max: 11, pista: 'De 0 a 11. Ej. 3' },
   ],
   equipo: [
     { clave: 'nombre', etiqueta: 'Equipo o herramienta', requerido: true },
@@ -184,6 +186,12 @@ const CAMPOS = {
 }
 
 const unir = (...partes) => partes.filter(Boolean).join(' · ')
+/** «3 meses», «1 año», «2 años y 1 mes». */
+function tiempoDeExperiencia(anios, meses) {
+  const a = Math.max(0, Math.trunc(Number(anios) || 0))
+  const m = Math.max(0, Math.trunc(Number(meses) || 0))
+  return [a ? `${a} ${a === 1 ? 'año' : 'años'}` : '', m ? `${m} ${m === 1 ? 'mes' : 'meses'}` : ''].filter(Boolean).join(' y ')
+}
 const dinero = (valor) => (valor == null || valor === '' ? '' : `USD ${Number(valor).toLocaleString('es-EC')}`)
 
 const RESUMENES = {
@@ -204,7 +212,7 @@ const DETALLES = {
   actividades: (f) => (f.principal ? 'Actividad principal' : ''),
   ofertas: (f) => String(f.descripcion || '').split('\n').filter(Boolean).slice(0, 3).join(' · '),
   experiencia: (f) => unir(f.objeto, dinero(f.monto), f.cpc ? `CPC ${f.cpc}` : ''),
-  personal: (f) => unir(f.titulo, f.anios ? `${f.anios} años` : ''),
+  personal: (f) => unir(f.titulo, tiempoDeExperiencia(f.anios, f.meses)),
   equipo: (f) => f.estado,
 }
 

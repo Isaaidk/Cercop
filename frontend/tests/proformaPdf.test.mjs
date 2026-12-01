@@ -48,3 +48,23 @@ test('el total en letras sigue el modelo del SOCE', () => {
   assert.equal(dolaresEnLetras(1250.05), 'MIL DOSCIENTOS CINCUENTA DÓLARES CON 05/100')
   assert.equal(dolaresEnLetras(2000000), 'DOS MILLONES DÓLARES')
 })
+
+test('los bloques bajo el objeto salen en los dos formatos y los vacíos no cuentan', async () => {
+  const { seccionesDelObjeto } = await import('../src/utils/proformaPdf.js')
+  const secciones = [
+    { titulo: 'Términos de Referencia conforme el requerimiento - Detalle', texto: 'Calibración de 4 alcoholímetros.\nCon certificado.' },
+    { titulo: '  ', texto: '' },
+    { titulo: '', texto: 'Solo texto' },
+  ]
+  assert.equal(seccionesDelObjeto({ secciones_objeto: secciones }).length, 2)
+  assert.deepEqual(seccionesDelObjeto({}), [])
+  for (const formato of ['soce', 'infima']) {
+    const largo = { titulo: 'Detalle largo', texto: 'Línea del recuadro. '.repeat(400) }
+    const { blob } = await armarProformaPdf({
+      ...documento,
+      extras: { ...documento.extras, formato_proforma: formato, secciones_objeto: [...secciones, largo] },
+    })
+    const bytes = Buffer.from(await blob.arrayBuffer())
+    assert.equal(bytes.subarray(0, 5).toString(), '%PDF-')
+  }
+})
