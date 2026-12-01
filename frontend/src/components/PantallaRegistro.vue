@@ -335,7 +335,7 @@ async function registrar() {
         </ol>
 
         <p class="registro__aviso-prueba">
-          Tu empresa empieza con <strong>7 días de acceso a todas las vistas</strong> y
+          Tu empresa empieza con <strong>3 días de acceso a todas las vistas</strong> y
           <strong>100 créditos de IA de bienvenida</strong>, para que compruebes si el producto te
           sirve antes de decidir nada.
         </p>

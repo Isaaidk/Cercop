@@ -154,7 +154,7 @@ async function entrar() {
           Crear la cuenta de mi empresa
         </button>
         <p class="acceso__registro-nota">
-          Solo necesitas tu RUC. Tu empresa empieza con 7 días de acceso a todo el panel, sin
+          Solo necesitas tu RUC. Tu empresa empieza con 3 días de acceso a todo el panel, sin
           costo, y 100 créditos de IA de bienvenida.
         </p>
 

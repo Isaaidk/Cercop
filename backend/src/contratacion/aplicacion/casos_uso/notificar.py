@@ -72,7 +72,10 @@ def _corto(texto: str, maximo: int = 140) -> str:
 def armar_mensaje(avisos: list[dict[str, Any]]) -> dict[str, Any]:
     """Un solo mensaje claro para los avisos nuevos de una persona."""
     primero = avisos[0]
-    if len(avisos) == 1:
+    if len(avisos) == 1 and primero.get("origen") == "comunicado":
+        titulo = _corto(primero.get("titulo") or "Mensaje de CercoApp", 80)
+        cuerpo = _corto(primero.get("detalle") or "")
+    elif len(avisos) == 1:
         if primero.get("origen") == "perfil":
             titulo = "Nueva ínfima cuantía para tu empresa"
         elif primero.get("alerta_id"):
@@ -82,7 +85,12 @@ def armar_mensaje(avisos: list[dict[str, Any]]) -> dict[str, Any]:
             titulo = "Recordatorio de tu oferta"
         cuerpo = _corto(primero.get("titulo") or "")
     else:
-        titulo = f"{len(avisos)} oportunidades nuevas para ti"
+        comunicados = any(a.get("origen") == "comunicado" for a in avisos)
+        titulo = (
+            f"{len(avisos)} avisos nuevos de CercoApp"
+            if comunicados
+            else f"{len(avisos)} oportunidades nuevas para ti"
+        )
         nombres = [_corto(a.get("titulo") or "", 60) for a in avisos[:2]]
         resto = len(avisos) - len(nombres)
         cuerpo = " · ".join(nombres) + (f" y {resto} más" if resto > 0 else "")

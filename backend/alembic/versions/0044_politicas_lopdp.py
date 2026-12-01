@@ -137,7 +137,7 @@ que esas cuentas hagan del Servicio.
 
 6. PRUEBA GRATUITA, PLANES Y CRÉDITOS DE IA
 
-Al registrar la empresa, esta empieza con 7 días de acceso a todas las vistas, sin coste y sin
+Al registrar la empresa, esta empieza con 3 días de acceso a todas las vistas, sin coste y sin
 compromiso. Al terminar ese plazo, el acceso a las vistas de pago se suspende hasta que se contrate
 un plan; los datos de la cuenta no se borran por ese motivo.
 

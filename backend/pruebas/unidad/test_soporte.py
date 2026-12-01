@@ -204,3 +204,80 @@ def test_una_empresa_suspendida_solo_conserva_el_chat_de_soporte():
     assert _abierta_a_suspendidas(peticion("/v1/soporte/esperar"))
     for cerrada in ("/v1/registros", "/v1/documentos/generar", "/v1/soporte", "/v1/perfil"):
         assert not _abierta_a_suspendidas(peticion(cerrada)), cerrada
+
+
+class RepoComunicados(RepoFalso):
+    def __init__(self):
+        super().__init__()
+        self.comunicados = []
+        self.confirmados = []
+
+    async def enviar_comunicado(self, *, negocios, titulo, texto):
+        self.comunicados.append({"negocios": negocios, "titulo": titulo, "texto": texto})
+        return 7
+
+    async def comunicados_pendientes(self, *, negocio_id, usuario_id):
+        return [{"id": "c1", "titulo": "Hola", "texto": "Texto"}]
+
+    async def confirmar_comunicado(self, *, negocio_id, usuario_id, aviso_id):
+        self.confirmados.append((negocio_id, usuario_id, aviso_id))
+        return True
+
+
+def test_solo_el_super_admin_manda_comunicados():
+    repo = RepoComunicados()
+    empresa = Actor(uuid4(), uuid4(), "admin_negocio")
+    with pytest.raises(SinPermiso):
+        _correr(
+            soporte.enviar_comunicado(
+                empresa, repositorio=repo, titulo="x", texto="y", negocios=None
+            )
+        )
+    assert repo.comunicados == []
+
+
+def test_comunicado_a_todas_o_a_las_elegidas_sin_repetidas():
+    repo = RepoComunicados()
+    jefe = Actor(uuid4(), uuid4(), "super_admin")
+    resultado = _correr(
+        soporte.enviar_comunicado(
+            jefe,
+            repositorio=repo,
+            titulo="  Mantenimiento   hoy ",
+            texto=" Volvemos a las 8 ",
+            negocios=None,
+        )
+    )
+    assert resultado == {"personas": 7}
+    assert repo.comunicados[0] == {
+        "negocios": None,
+        "titulo": "Mantenimiento hoy",
+        "texto": "Volvemos a las 8",
+    }
+    una = uuid4()
+    _correr(
+        soporte.enviar_comunicado(
+            jefe, repositorio=repo, titulo="T", texto="X", negocios=[una, una]
+        )
+    )
+    assert repo.comunicados[1]["negocios"] == [una]
+    with pytest.raises(DatoInvalido):
+        _correr(
+            soporte.enviar_comunicado(jefe, repositorio=repo, titulo=" ", texto="X", negocios=None)
+        )
+    with pytest.raises(DatoInvalido):
+        _correr(
+            soporte.enviar_comunicado(jefe, repositorio=repo, titulo="T", texto="X", negocios=[])
+        )
+
+
+def test_la_empresa_recibe_sus_comunicados_con_la_insignia_y_los_cierra():
+    repo = RepoComunicados()
+    actor = Actor(uuid4(), uuid4(), "consultor")
+    respuesta = _correr(soporte.sin_leer(actor, repositorio=repo))
+    assert respuesta["comunicados"][0]["titulo"] == "Hola"
+    aviso = uuid4()
+    assert _correr(soporte.confirmar_comunicado(actor, repositorio=repo, aviso_id=aviso)) == {
+        "ok": True
+    }
+    assert repo.confirmados == [(actor.negocio_id, actor.usuario_id, aviso)]

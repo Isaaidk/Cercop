@@ -149,8 +149,8 @@ async def conceder_acceso(
 ) -> ResultadoConcesion:
     """Suma el plazo elegido al acceso que el usuario ya tiene en esa vista.
 
-    Si todavía le queda tiempo, los días se añaden al vencimiento actual: aplicar 7 días le da otros
-    7, no lo devuelve a una semana desde hoy. Si ya se le acabó, o no tenía acceso, el plazo empieza
+    Si todavía le queda tiempo, los días se añaden al vencimiento actual: aplicar 3 días le da otros
+    3, no lo devuelve a tres días desde hoy. Si ya se le acabó, o no tenía acceso, el plazo empieza
     ahora. Se deja una sola concesión vigente para que al recargar se vea la fecha de verdad.
     """
     _exigir_conceder(actor)

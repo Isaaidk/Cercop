@@ -306,7 +306,7 @@ async def crear_cuenta(
     return ResultadoCuenta(
         usuario=ficha,
         avisos=(
-            "La cuenta nace con 7 días de acceso. El superadministrador puede sumarle más tiempo.",
+            "La cuenta nace con 3 días de acceso. El superadministrador puede sumarle más tiempo.",
             "Comunica la contraseña a la persona por un canal privado. Es temporal: al entrar "
             "tendrá que elegir una suya.",
             "Al entrar por primera vez tendrá que aceptar los términos y condiciones.",
@@ -317,18 +317,18 @@ async def crear_cuenta(
 async def _conceder_plazo_inicial(
     actor: Actor, *, usuario_id: UUID, accesos: RepositorioAccesos, momento: datetime
 ) -> None:
-    """La cuenta nueva entra con siete días en todas las secciones del panel.
+    """La cuenta nueva entra con tres días en todas las secciones del panel.
 
     No se copia el vencimiento de quien la crea. El superadministrador no tiene plazo propio, y
     copiar el suyo dejaba la cuenta sin ningún acceso: el botón Aplicar no tenía dónde escribir.
     """
-    vence = Plazo.D7.calcular(momento)
+    vence = Plazo.D3.calcular(momento)
     for vista in VISTAS_DEL_CATALOGO:
         await accesos.conceder(
             negocio_id=actor.negocio_id,
             usuario_id=usuario_id,
             vista=vista,
-            plazo=Plazo.D7,
+            plazo=Plazo.D3,
             otorgado_en=momento,
             vence_en=vence,
             otorgado_por=actor.usuario_id,

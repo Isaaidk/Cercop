@@ -85,7 +85,7 @@ const claseReloj = computed(() => {
   const dias = props.diasRestantes
   if (dias === null) return ''
   if (dias <= 1) return 'reloj--urgente'
-  if (dias <= 7) return 'reloj--aviso'
+  if (dias <= 3) return 'reloj--aviso'
   return 'reloj--holgado'
 })
 

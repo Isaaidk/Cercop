@@ -20,6 +20,7 @@ from uuid import uuid4
 import pytest
 
 from contratacion.dominio.acceso import (
+    PLAZOS_DEL_CATALOGO,
     VISTAS_DEL_CATALOGO,
     AccesoVista,
     Plazo,
@@ -106,10 +107,23 @@ def test_los_plazos_largos_se_calculan_en_calendario() -> None:
 
 
 def test_se_ofrecen_exactamente_los_cinco_plazos_pedidos() -> None:
-    assert [plazo.value for plazo in Plazo] == ["7d", "30d", "3m", "6m", "1a"]
+    assert [plazo.value for plazo in PLAZOS_DEL_CATALOGO] == ["3d", "30d", "3m", "6m", "1a"]
+
+
+def test_el_plazo_de_7_dias_ya_no_se_concede_pero_se_lee() -> None:
+    assert Plazo("7d") is Plazo.D7
+    with pytest.raises(ErrorDominio):
+        plazo_desde_codigo("7d")
+    assert plazo_desde_codigo("3d") is Plazo.D3
+
+
+def test_tres_dias_son_tres_dias_exactos() -> None:
+    assert Plazo.D3.calcular(ENERO_1) == ENERO_1 + timedelta(days=3)
+    assert not Plazo.D3.es_de_calendario
 
 
 def test_los_plazos_tienen_etiqueta_para_el_panel() -> None:
+    assert Plazo.D3.etiqueta == "3 días"
     assert Plazo.D7.etiqueta == "7 días"
     assert Plazo.A1.etiqueta == "1 año"
 
@@ -268,10 +282,10 @@ def test_el_tablero_marca_en_verde_lo_concedido_y_en_rojo_lo_demas() -> None:
 
 
 def test_el_tablero_lleva_la_etiqueta_y_los_dias_restantes() -> None:
-    filas = tablero([_acceso(vista=Vista.OFERTAS, dias=5, plazo=Plazo.D30)], ENERO_1)
+    filas = tablero([_acceso(vista=Vista.OFERTAS, dias=3, plazo=Plazo.D30)], ENERO_1)
     fila = next(f for f in filas if f.vista is Vista.OFERTAS)
     assert fila.etiqueta == "Ofertas"
-    assert fila.dias_restantes == 5
+    assert fila.dias_restantes == 3
     assert fila.plazo is Plazo.D30
     assert fila.por_vencer
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from contratacion.aplicacion.actor import Actor
@@ -76,7 +76,7 @@ async def generar_oferta(
     if avanzado and not modelo.avanzado_disponible:
         raise DatoInvalido("El modelo avanzado no está disponible ahora. Usa el estándar.")
     costo = costo_generar_oferta(avanzado)
-    uso = "avanzado" if avanzado else "documentos"
+    uso: Literal["avanzado", "documentos"] = "avanzado" if avanzado else "documentos"
     creditos = creditos_de(actor, creditos)
     queda = await creditos.consumir(
         actor.negocio_id,

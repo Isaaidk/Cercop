@@ -47,6 +47,8 @@ import MapaEcuador from '@/components/MapaEcuador.vue'
 const OfertasTab = defineAsyncComponent(() => import('@/components/OfertasTab.vue'))
 const PanelEmpresas = defineAsyncComponent(() => import('@/components/PanelEmpresas.vue'))
 const ChatSoporte = defineAsyncComponent(() => import('@/components/ChatSoporte.vue'))
+const PanelComunicados = defineAsyncComponent(() => import('@/components/PanelComunicados.vue'))
+const VentanaComunicado = defineAsyncComponent(() => import('@/components/VentanaComunicado.vue'))
 const AsistenteFlotante = defineAsyncComponent(() => import('@/components/AsistenteFlotante.vue'))
 const ComprasIa = defineAsyncComponent(() => import('@/components/ComprasIa.vue'))
 import Paginacion from '@/components/Paginacion.vue'
@@ -269,6 +271,10 @@ const PANTALLAS = {
   // Chat de soporte: cada empresa habla solo con CercoApp; el superadministrador ve todas.
   soporte: { etiqueta: 'Soporte', pista: 'Escríbele a CercoApp: dudas, problemas o sugerencias.' },
   mensajes: { etiqueta: 'Mensajes de empresas', pista: 'Las conversaciones de cada empresa contigo.' },
+  comunicados: {
+    etiqueta: 'Comunicados',
+    pista: 'Un mensaje en ventana emergente, con un botón OK, para todas las empresas o las que elijas.',
+  },
 }
 
 const PESTANAS_BASE = [
@@ -301,7 +307,7 @@ const PESTANAS = computed(() => {
     // El dueño del sistema ve además el censo de empresas, que es la única pantalla que mira a
     // todas a la vez. Un administrador de negocio no la ve porque no hay nada suyo ahí.
     ids = sesion.esDePlataforma.value
-      ? [...PESTANAS_BASE, 'empresas', 'mensajes']
+      ? [...PESTANAS_BASE, 'empresas', 'mensajes', 'comunicados']
       : [...PESTANAS_BASE, 'soporte']
   } else {
     ids = [
@@ -309,7 +315,7 @@ const PESTANAS = computed(() => {
       'perfil',
       'plantilla',
       'usuarios',
-      ...(sesion.estado.rol === 'super_admin' ? ['empresas', 'mensajes'] : ['soporte']),
+      ...(sesion.estado.rol === 'super_admin' ? ['empresas', 'mensajes', 'comunicados'] : ['soporte']),
     ]
   }
   // Las pantallas de una vista que el superadministrador ocultó (o cuyo plazo venció) **no salen
@@ -349,7 +355,7 @@ const AREAS = [
     id: 'empresa',
     etiqueta: 'Mi empresa',
     pista: 'Tus datos, tu equipo y tu Excel',
-    pestanas: ['perfil', 'plantilla', 'usuarios', 'soporte', 'empresas', 'mensajes'],
+    pestanas: ['perfil', 'plantilla', 'usuarios', 'soporte', 'empresas', 'mensajes', 'comunicados'],
   },
 ]
 
@@ -748,9 +754,26 @@ function abrirAvisoChat() {
   abrirPestana(pestanaChat.value)
 }
 
+// Comunicados de CercoApp pendientes de «OK». Al cerrar uno se quita al momento; el servidor lo
+// marca leído en la bandeja de avisos. Se recuerda aquí por si la siguiente consulta sale antes.
+const comunicados = ref([])
+const comunicadosCerrados = new Set()
+
+async function cerrarComunicado(id) {
+  comunicadosCerrados.add(String(id))
+  comunicados.value = comunicados.value.filter((c) => String(c.id) !== String(id))
+  try {
+    await api.soporteComunicadoOk(id)
+  } catch {
+    comunicadosCerrados.delete(String(id))
+  }
+}
+
 async function contarMensajesNuevos(detalle = null) {
   try {
-    const { sin_leer: cuantos } = await api.soporteSinLeer()
+    const { sin_leer: cuantos, comunicados: nuevos } = await api.soporteSinLeer()
+    // Los comunicados del superadministrador llegan en esta misma respuesta (sin petición extra).
+    if (Array.isArray(nuevos)) comunicados.value = nuevos.filter((c) => !comunicadosCerrados.has(String(c.id)))
     const total = cuantos || 0
     if (mensajesConocidos !== null && total > mensajesConocidos) avisarMensajeNuevo(total, detalle || {})
     mensajesConocidos = total
@@ -907,6 +930,7 @@ const ultimaActualizacion = computed(() =>
         <!-- La bolita del asistente, en todas las pantallas. Se esconde en las que ya son un chat. -->
         <Teleport to="body">
           <AsistenteFlotante :oculto="['asistente', 'soporte', 'mensajes'].includes(pestana)" @ir="abrirPestana" />
+          <VentanaComunicado v-if="comunicados.length" :comunicados="comunicados" @ok="cerrarComunicado" />
         </Teleport>
         <Teleport to="body">
           <Transition name="aviso-chat">
@@ -1151,6 +1175,9 @@ const ultimaActualizacion = computed(() =>
 
             <section v-if="sesion.esDePlataforma.value && visitada('mensajes')" v-show="pestana === 'mensajes'">
               <ChatSoporte modo="plataforma" :activa="pestana === 'mensajes'" @leido="contarMensajesNuevos" />
+            </section>
+            <section v-if="sesion.esDePlataforma.value && visitada('comunicados')" v-show="pestana === 'comunicados'">
+              <PanelComunicados />
             </section>
             <section v-if="!sesion.esDePlataforma.value && visitada('soporte')" v-show="pestana === 'soporte'">
               <ChatSoporte modo="empresa" :activa="pestana === 'soporte'" @leido="contarMensajesNuevos" />

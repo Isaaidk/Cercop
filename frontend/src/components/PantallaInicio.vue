@@ -53,7 +53,7 @@ const emit = defineEmits(['alternar-tema'])
 
             <p class="portada__nota">
               Solo necesitas el <strong>RUC</strong> de tu empresa: los datos los traemos del SRI.
-              Empiezas con 7 días de acceso a todo el panel y
+              Empiezas con 3 días de acceso a todo el panel y
               <strong>100 créditos de IA de bienvenida</strong>.
             </p>
           </div>
@@ -505,7 +505,7 @@ const emit = defineEmits(['alternar-tema'])
         <div class="envoltura cierre__caja">
           <h2 class="cierre__titulo">Empieza hoy con el RUC de tu empresa</h2>
           <p class="cierre__texto">
-            7 días de acceso a todo el panel y 100 créditos de IA para probarlo.
+            3 días de acceso a todo el panel y 100 créditos de IA para probarlo.
           </p>
           <div class="cierre__acciones">
             <a class="boton boton--principal" href="/registro">Crear la cuenta de mi empresa</a>

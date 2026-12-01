@@ -191,12 +191,19 @@ async def escribir_a_soporte(
     return mensaje
 
 
-async def sin_leer(actor: Actor, *, repositorio: RepositorioSoporte) -> dict[str, int]:
+async def sin_leer(actor: Actor, *, repositorio: RepositorioSoporte) -> dict[str, Any]:
     """Para la insignia del menú: respuestas nuevas (empresa) o mensajes nuevos (plataforma)."""
     if es_de_plataforma(actor.rol):
         bandeja_actual = await repositorio.bandeja()
         return {"sin_leer": sum(fila["sin_leer"] for fila in bandeja_actual)}
-    return {"sin_leer": await repositorio.sin_leer_de_empresa(negocio_id=actor.negocio_id)}
+    # Los comunicados pendientes viajan en la misma pregunta que ya hace el panel cada 20 s: así las
+    # ventanas emergentes no cuestan una petición más.
+    return {
+        "sin_leer": await repositorio.sin_leer_de_empresa(negocio_id=actor.negocio_id),
+        "comunicados": await repositorio.comunicados_pendientes(
+            negocio_id=actor.negocio_id, usuario_id=actor.usuario_id
+        ),
+    }
 
 
 # --- Lado del superadministrador ------------------------------------------------------------------
@@ -299,3 +306,52 @@ async def avisar_por_push(
     except Exception as error:  # noqa: BLE001 - la notificación es un extra
         registro.warning("Soporte: no se pudo enviar la notificación: %s", error)
         return 0
+
+
+# --- Comunicados: ventanas emergentes del superadministrador ---------------------------------
+
+LARGO_MAXIMO_TITULO = 120
+
+
+async def enviar_comunicado(
+    actor: Actor,
+    *,
+    repositorio: RepositorioSoporte,
+    titulo: str,
+    texto: str,
+    negocios: list[UUID] | None,
+) -> dict[str, Any]:
+    """Manda un comunicado a todas las empresas (`negocios=None`) o solo a las elegidas.
+
+    Cada persona lo ve una vez como ventana emergente con «OK» y queda en su bandeja de avisos.
+    """
+    _exigir_plataforma(actor)
+    titulo_limpio = " ".join((titulo or "").split())
+    if not titulo_limpio:
+        raise DatoInvalido("Escribe un título para el comunicado.")
+    if len(titulo_limpio) > LARGO_MAXIMO_TITULO:
+        raise DatoInvalido(f"El título no puede pasar de {LARGO_MAXIMO_TITULO} caracteres.")
+    cuerpo = limpiar_texto(texto)
+    if negocios is not None:
+        negocios = list(dict.fromkeys(negocios))
+        if not negocios:
+            raise DatoInvalido("Elige al menos una empresa.")
+    personas = await repositorio.enviar_comunicado(
+        negocios=negocios, titulo=titulo_limpio, texto=cuerpo
+    )
+    registro.info(
+        "Comunicado enviado: %s personas, %s",
+        personas,
+        "todas las empresas" if negocios is None else f"{len(negocios)} empresas",
+    )
+    return {"personas": personas}
+
+
+async def confirmar_comunicado(
+    actor: Actor, *, repositorio: RepositorioSoporte, aviso_id: UUID
+) -> dict[str, bool]:
+    """La persona pulsó «OK»: deja de salir como ventana y queda leído en la bandeja."""
+    ok = await repositorio.confirmar_comunicado(
+        negocio_id=actor.negocio_id, usuario_id=actor.usuario_id, aviso_id=aviso_id
+    )
+    return {"ok": ok}

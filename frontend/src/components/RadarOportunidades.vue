@@ -417,11 +417,12 @@ onMounted(cargar)
               <span v-if="!item.leido_en" class="solo-lectores">Sin leer: </span>{{ item.titulo }}
             </p>
             <p class="aviso__meta">
+              <span v-if="item.origen === 'comunicado'" class="aviso__cercoapp">Mensaje de CercoApp</span>
               <span v-if="item.puntuacion" class="numeros">{{ item.puntuacion }} coincidencia</span>
               <span v-if="nombresAlerta[item.alerta_id]">Alerta «{{ nombresAlerta[item.alerta_id] }}»</span>
               <span v-if="item.creado_en">{{ haceCuanto(item.creado_en) }}</span>
             </p>
-            <p v-if="detalleAviso(item)" class="aviso__detalle">{{ detalleAviso(item) }}</p>
+            <p v-if="detalleAviso(item)" class="aviso__detalle" :class="{ 'aviso__detalle--comunicado': item.origen === 'comunicado' }">{{ detalleAviso(item) }}</p>
           </div>
           <div class="aviso__acciones">
             <!-- Del aviso directo a la proforma: abre «Preparar oferta» con el proceso ya cargado. -->
@@ -950,4 +951,6 @@ onMounted(cargar)
     max-width: none;
   }
 }
+.aviso__cercoapp { color: var(--acento-fuerte); font-weight: 600; }
+.aviso__detalle--comunicado { white-space: pre-line; }
 </style>

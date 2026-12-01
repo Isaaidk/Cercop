@@ -349,6 +349,9 @@ export const api = {
   soporteBandeja: () => http.get('/v1/soporte/empresas'),
   soporteConversacion: (negocioId) => http.get(`/v1/soporte/empresas/${negocioId}`),
   soporteResponder: (negocioId, texto) => http.post(`/v1/soporte/empresas/${negocioId}`, { texto }),
+  // Comunicados: el superadministrador los envía; cada persona los cierra con «OK».
+  soporteComunicar: (datos) => http.post('/v1/soporte/comunicados', datos),
+  soporteComunicadoOk: (id) => http.post(`/v1/soporte/comunicados/${id}/ok`),
 
   /**
    * Lo que han trabajado los workers: el último ciclo de cada fuente, la serie de los últimos y la

@@ -29,7 +29,7 @@ from contratacion.dominio.plazos import sumar_meses
 from contratacion.dominio.roles import Rol, es_administrativo, es_de_plataforma
 
 # Antelación con la que se avisa de un vencimiento próximo, para poder renovar a tiempo.
-DIAS_AVISO_VENCIMIENTO = 7
+DIAS_AVISO_VENCIMIENTO = 3
 
 SEGUNDOS_POR_DIA = 86_400
 
@@ -89,6 +89,9 @@ ETIQUETAS_VISTA: dict[Vista, str] = {
 class Plazo(StrEnum):
     """Plazos que el administrador puede elegir. No hay plazos libres."""
 
+    D3 = "3d"
+    # Heredado: el plazo corto era de 7 días hasta que pasó a 3. Se conserva para leer las
+    # concesiones antiguas, pero ya no se ofrece (migración 0052).
     D7 = "7d"
     D30 = "30d"
     M3 = "3m"
@@ -113,6 +116,8 @@ class Plazo(StrEnum):
         debe caer en el mismo día del año siguiente; ahí el ajuste de día es imprescindible: sin él,
         tres meses desde el 31 de enero acabarían en marzo en lugar de terminar el 30 de abril.
         """
+        if self is Plazo.D3:
+            return desde + timedelta(days=3)
         if self is Plazo.D7:
             return desde + timedelta(days=7)
         if self is Plazo.D30:
@@ -125,12 +130,17 @@ class Plazo(StrEnum):
 
 
 ETIQUETAS_PLAZO: dict[Plazo, str] = {
+    Plazo.D3: "3 días",
     Plazo.D7: "7 días",
     Plazo.D30: "30 días",
     Plazo.M3: "3 meses",
     Plazo.M6: "6 meses",
     Plazo.A1: "1 año",
 }
+
+
+# Los plazos que se ofrecen en el panel. `D7` queda fuera: solo existe para leer lo antiguo.
+PLAZOS_DEL_CATALOGO: tuple[Plazo, ...] = (Plazo.D3, Plazo.D30, Plazo.M3, Plazo.M6, Plazo.A1)
 
 
 def plazo_desde_codigo(codigo: str) -> Plazo:
@@ -140,12 +150,13 @@ def plazo_desde_codigo(codigo: str) -> Plazo:
     interpretara como «el más largo» regalaría una anualidad por un error de escritura.
     """
     try:
-        return Plazo(codigo.strip().lower())
-    except ValueError as exc:
-        permitidos = ", ".join(plazo.value for plazo in Plazo)
-        raise ErrorDominio(
-            f"Plazo no reconocido: {codigo!r}. Se espera uno de: {permitidos}."
-        ) from exc
+        plazo = Plazo(codigo.strip().lower())
+    except ValueError:
+        plazo = None
+    if plazo not in PLAZOS_DEL_CATALOGO:
+        permitidos = ", ".join(p.value for p in PLAZOS_DEL_CATALOGO)
+        raise ErrorDominio(f"Plazo no reconocido: {codigo!r}. Se espera uno de: {permitidos}.")
+    return plazo
 
 
 def vista_desde_codigo(codigo: str) -> Vista:

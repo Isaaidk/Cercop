@@ -98,7 +98,7 @@ const plazosDisponibles = computed(() => catalogo.value.plazos || [])
 const vistas = computed(() => catalogo.value.vistas || [])
 
 function plazoDe(usuarioId) {
-  return plazos.value[usuarioId] || plazosDisponibles.value[0]?.codigo || '7d'
+  return plazos.value[usuarioId] || plazosDisponibles.value[0]?.codigo || '3d'
 }
 
 /** El plazo que está guardado: el de la vista vigente que vence antes. */
@@ -137,7 +137,7 @@ function esSuperAdmin(usuario) {
 function recordarPlazos(lista) {
   for (const usuario of lista) {
     plazos.value[usuario.usuario_id] =
-      plazoGuardado(usuario) || plazosDisponibles.value[0]?.codigo || '7d'
+      plazoGuardado(usuario) || plazosDisponibles.value[0]?.codigo || '3d'
   }
 }
 
@@ -530,8 +530,8 @@ async function eliminarUsuario(usuario) {
 
           <template v-else>
             <p class="plataforma__nota">
-              Cada cuenta nace con 7 días. Aplicar suma el plazo elegido a lo que le queda: 7 días más
-              son otros 7, no una cuenta nueva. Cuando se acaba, la cuenta queda suspendida.
+              Cada cuenta nace con 3 días. Aplicar suma el plazo elegido a lo que le queda: 3 días más
+              son otros 3, no una cuenta nueva. Cuando se acaba, la cuenta queda suspendida.
             </p>
 
             <div v-for="usuario in usuarios" :key="usuario.usuario_id" class="plataforma__cuenta">

@@ -11,10 +11,13 @@ from pydantic import BaseModel, Field
 
 from contratacion.aplicacion.casos_uso.soporte import (
     LARGO_MAXIMO,
+    LARGO_MAXIMO_TITULO,
     avisar_por_push,
     bandeja,
+    confirmar_comunicado,
     conversacion_con_empresa,
     conversacion_de_mi_empresa,
+    enviar_comunicado,
     escribir_a_soporte,
     esperar_cambios,
     marcar_escribiendo,
@@ -56,6 +59,13 @@ _LIMITE_TECLEO = Depends(LimitePorUsuario("soporte.escribiendo", 40, 60))
 
 class Mensaje(BaseModel):
     texto: str = Field(min_length=1, max_length=LARGO_MAXIMO)
+
+
+class Comunicado(BaseModel):
+    titulo: str = Field(min_length=1, max_length=LARGO_MAXIMO_TITULO)
+    texto: str = Field(min_length=1, max_length=LARGO_MAXIMO)
+    # Vacío o ausente: todas las empresas. Con ids: solo esas.
+    negocios: list[UUID] | None = Field(default=None, max_length=1000)
 
 
 class Tecleo(BaseModel):
@@ -165,3 +175,23 @@ async def responder(
         texto=mensaje["texto"],
     )
     return cuerpo_json(mensaje)
+
+
+@router.post("/comunicados", status_code=201, summary="Comunicado emergente para las empresas")
+async def comunicar(
+    cuerpo: Comunicado, actor: ActorDep, repositorio: SoporteDep, _: None = _LIMITE_ESCRIBIR
+) -> dict[str, Any]:
+    return await enviar_comunicado(
+        actor,
+        repositorio=repositorio,
+        titulo=cuerpo.titulo,
+        texto=cuerpo.texto,
+        negocios=cuerpo.negocios or None,
+    )
+
+
+@router.post("/comunicados/{aviso_id}/ok", summary="Cerrar un comunicado con «OK»")
+async def cerrar_comunicado(
+    aviso_id: UUID, actor: ActorDep, repositorio: SoporteDep, _: None = _LIMITE_LEER
+) -> dict[str, Any]:
+    return await confirmar_comunicado(actor, repositorio=repositorio, aviso_id=aviso_id)

@@ -25,6 +25,7 @@ from contratacion.dominio.acceso import (
     DIAS_AVISO_VENCIMIENTO,
     ETIQUETAS_PLAZO,
     ETIQUETAS_VISTA,
+    PLAZOS_DEL_CATALOGO,
     VISTAS_DEL_CATALOGO,
     Plazo,
     Vista,
@@ -76,7 +77,7 @@ async def catalogo(_: ActorDep) -> dict[str, Any]:
                 "etiqueta": ETIQUETAS_PLAZO[plazo],
                 "es_calendario": plazo.es_de_calendario,
             }
-            for plazo in Plazo
+            for plazo in PLAZOS_DEL_CATALOGO
         ],
         "aviso_vencimiento_dias": DIAS_AVISO_VENCIMIENTO,
     }

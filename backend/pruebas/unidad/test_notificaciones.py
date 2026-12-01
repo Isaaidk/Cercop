@@ -210,3 +210,11 @@ async def test_perfil_revisado_hace_poco_no_consulta() -> None:
     )
 
     assert infimas.consultas == 0
+
+
+def test_un_comunicado_sale_con_su_titulo_y_su_texto() -> None:
+    mensaje = armar_mensaje(
+        [{"titulo": "Mantenimiento", "detalle": "Volvemos a las 8", "origen": "comunicado"}]
+    )
+    assert mensaje["titulo"] == "Mantenimiento"
+    assert mensaje["cuerpo"] == "Volvemos a las 8"

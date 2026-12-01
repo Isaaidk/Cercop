@@ -172,3 +172,57 @@ class RepositorioSoporte:
             }
             for fila in filas
         ]
+
+    # --- Comunicados (ventanas emergentes del superadministrador) ---------------------------------
+
+    async def comunicados_pendientes(
+        self, *, negocio_id: UUID, usuario_id: UUID
+    ) -> list[dict[str, Any]]:
+        async with contexto_negocio(self._motor, negocio_id) as conexion:
+            filas = (
+                (
+                    await conexion.execute(
+                        text(
+                            """
+                            SELECT id, titulo, detalle AS texto, creado_en
+                            FROM aviso
+                            WHERE usuario_id = :usuario_id AND negocio_id = :negocio_id
+                              AND origen = 'comunicado' AND leido_en IS NULL
+                            ORDER BY creado_en
+                            LIMIT 5
+                            """
+                        ),
+                        {"negocio_id": negocio_id, "usuario_id": usuario_id},
+                    )
+                )
+                .mappings()
+                .all()
+            )
+        return [dict(fila) for fila in filas]
+
+    async def confirmar_comunicado(
+        self, *, negocio_id: UUID, usuario_id: UUID, aviso_id: UUID
+    ) -> bool:
+        async with contexto_negocio(self._motor, negocio_id) as conexion:
+            resultado = await conexion.execute(
+                text(
+                    """
+                    UPDATE aviso
+                    SET leido_en = now(), notificado_en = coalesce(notificado_en, now())
+                    WHERE id = :id AND usuario_id = :usuario_id AND negocio_id = :negocio_id
+                      AND origen = 'comunicado'
+                    """
+                ),
+                {"id": aviso_id, "usuario_id": usuario_id, "negocio_id": negocio_id},
+            )
+        return bool(resultado.rowcount)
+
+    async def enviar_comunicado(
+        self, *, negocios: list[UUID] | None, titulo: str, texto: str
+    ) -> int:
+        async with sin_contexto(self._motor) as conexion:
+            valor = await conexion.scalar(
+                text("SELECT enviar_comunicado(CAST(:negocios AS uuid[]), :titulo, :texto)"),
+                {"negocios": negocios, "titulo": titulo, "texto": texto},
+            )
+        return int(valor or 0)

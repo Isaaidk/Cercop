@@ -26,3 +26,19 @@ class RepositorioSoporte(Protocol):
     async def suscripciones_de_empresa(self, *, negocio_id: UUID) -> list[dict[str, Any]]: ...
 
     async def suscripciones_de_plataforma(self) -> list[dict[str, Any]]: ...
+
+    async def comunicados_pendientes(
+        self, *, negocio_id: UUID, usuario_id: UUID
+    ) -> list[dict[str, Any]]:
+        """Comunicados de la plataforma a esta persona que todavía no cerró con «OK»."""
+        ...
+
+    async def confirmar_comunicado(
+        self, *, negocio_id: UUID, usuario_id: UUID, aviso_id: UUID
+    ) -> bool: ...
+
+    async def enviar_comunicado(
+        self, *, negocios: list[UUID] | None, titulo: str, texto: str
+    ) -> int:
+        """Crea el comunicado para cada persona de esas empresas (todas si es `None`)."""
+        ...

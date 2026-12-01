@@ -83,21 +83,21 @@ async def test_un_plazo_mas_corto_sustituye_al_anterior() -> None:
         ACTOR,
         usuario_id=USUARIO,
         vista_codigo="necesidades",
-        plazo_codigo="7d",
+        plazo_codigo="3d",
         repositorio=accesos,
         cache=CacheMudo(),
         momento=AHORA,
     )
 
     assert accesos.retiradas == [Vista.NECESIDADES]
-    assert accesos.concedidas[0][1] is Plazo.D7
-    assert accesos.concedidas[0][2] == AHORA + timedelta(days=7)
-    assert resultado.vence_en == AHORA + timedelta(days=7)
-    assert resultado.tablero[0].plazo is Plazo.D7
+    assert accesos.concedidas[0][1] is Plazo.D3
+    assert accesos.concedidas[0][2] == AHORA + timedelta(days=3)
+    assert resultado.vence_en == AHORA + timedelta(days=3)
+    assert resultado.tablero[0].plazo is Plazo.D3
 
 
 async def test_aplicar_suma_los_dias_sobre_el_vencimiento_que_ya_tiene() -> None:
-    """7 días con Aplicar son otros 7, no una cuenta que vuelve a empezar hoy."""
+    """3 días con Aplicar son otros 3, no una cuenta que vuelve a empezar hoy."""
     previa = AccesoVista(
         vista=Vista.NECESIDADES,
         otorgado_en=AHORA - timedelta(days=1),
@@ -110,13 +110,13 @@ async def test_aplicar_suma_los_dias_sobre_el_vencimiento_que_ya_tiene() -> None
         ACTOR,
         usuario_id=USUARIO,
         vista_codigo="necesidades",
-        plazo_codigo="7d",
+        plazo_codigo="3d",
         repositorio=accesos,
         cache=CacheMudo(),
         momento=AHORA,
     )
 
-    assert resultado.vence_en == AHORA + timedelta(days=12)
+    assert resultado.vence_en == AHORA + timedelta(days=8)
 
 
 class AccesosConFilas:
